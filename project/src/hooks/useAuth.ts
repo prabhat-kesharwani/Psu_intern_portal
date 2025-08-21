@@ -1,9 +1,10 @@
+import React from 'react';
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
 import { authAPI, User } from '../utils/api';
 
 interface AuthContextType {
   user: User | null;
-  login: (credentials: { empId: string; password: string; role: string }) => Promise<boolean>;
+  login: (credentials: { username: string; password: string }) => Promise<{ success: boolean; user?: User; token?: string; error?: string }>;
   logout: () => void;
   isLoading: boolean;
   error: string | null;
@@ -24,13 +25,12 @@ export const useAuthProvider = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Check for existing session on app load
   useEffect(() => {
     const checkAuth = async () => {
       try {
         const token = localStorage.getItem('authToken');
         if (token) {
-          const response = await authAPI.verifyToken(token);
+          const response = await authAPI.verifyToken();
           if (response.success && response.data) {
             setUser(response.data);
           } else {
@@ -44,29 +44,38 @@ export const useAuthProvider = () => {
         setIsLoading(false);
       }
     };
-
     checkAuth();
   }, []);
 
-  const login = async (credentials: { empId: string; password: string; role: string }): Promise<boolean> => {
+  const login = async (credentials: { username: string; password: string }) => {
     try {
       setIsLoading(true);
       setError(null);
 
       const response = await authAPI.login(credentials);
-      
+
       if (response.success && response.data) {
-        setUser(response.data);
-        // In a real app, you'd get a token from the API response
-        localStorage.setItem('authToken', 'demo-token-' + response.data.empId);
-        return true;
+        setUser(response.data.user);
+        localStorage.setItem('authToken', response.data.token);
+        return {
+          success: true,
+          user: response.data.user,
+          token: response.data.token,
+        };
       } else {
         setError(response.error || 'Login failed');
-        return false;
+        return {
+          success: false,
+          error: response.error || 'Login failed',
+        };
       }
     } catch (error) {
-      setError(error instanceof Error ? error.message : 'Login failed');
-      return false;
+      const message = error instanceof Error ? error.message : 'Login failed';
+      setError(message);
+      return {
+        success: false,
+        error: message,
+      };
     } finally {
       setIsLoading(false);
     }
@@ -98,5 +107,5 @@ interface AuthProviderProps {
 
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const auth = useAuthProvider();
-  return <AuthContext.Provider value={auth}>{children}</AuthContext.Provider>;
+  return React.createElement(AuthContext.Provider, { value: auth }, children);
 };

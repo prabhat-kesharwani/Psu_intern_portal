@@ -106,7 +106,7 @@ router.post('/',
       fileUrl = `/uploads/projects/${submissionId}/${req.file.filename}`;
     }
 
-    logger.info(`File uploaded: ${req.file.originalname} by user ${req.user?.id}`);
+    logger.info(`File uploaded: ${req.file.originalname} by user ${req.user?._id}`);
 
     res.json({
       success: true,
@@ -230,7 +230,7 @@ router.delete('/:filename',
     // Delete file
     fs.unlinkSync(filePath);
     
-    logger.info(`File deleted: ${filename} by user ${req.user?.id}`);
+    logger.info(`File deleted: ${filename} by user ${req.user?._id}`);
     
     res.json({
       success: true,

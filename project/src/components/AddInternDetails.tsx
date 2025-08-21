@@ -1,13 +1,6 @@
-import React, { useState } from 'react';
-import { UserPlus, Save, FileText, Upload, AlertCircle, Camera } from 'lucide-react';
-import { internAPI } from '../utils/api';
-
-interface User {
-  _id: any;
-  empId: string;
-  role: 'employee' | 'ld_team' | 'intern' | 'mentor';
-  name: string;
-}
+import React, { useState } from "react";
+import { User, internAPI } from "../utils/api";
+import { UserPlus, Save, Upload, FileText, Camera } from "lucide-react";
 
 interface AddInternDetailsProps {
   user: User;
@@ -15,88 +8,117 @@ interface AddInternDetailsProps {
 
 const AddInternDetails: React.FC<AddInternDetailsProps> = ({ user }) => {
   const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    phone: '',
-    collegeName: '',
-    course: '',
-    semester: '',
-    rollNumber: '',
-    department: '',
-    startDate: '',
-    endDate: '',
-    address: '',
+    fullName: "",
+    email: "",
+    phone: "",
+    collegeName: "",
+    course: "",
+    semester: "",
+    rollNumber: "",
+    department: "",
+    startDate: "",
+    endDate: "",
+    address: "",
     photo: null as File | null,
     resume: null as File | null,
     collegeId: null as File | null,
+    lastSemester: null as File | null,
     lastSemesterResult: null as File | null,
     noc: null as File | null,
     idProof: null as File | null,
     otherDocument: null as File | null,
     referredBy: user.name,
-    referredByEmpId: user.empId,
+    referredEmpId: user.empId || "",
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [progressMessage, setProgressMessage] = useState<string | null>(null);
 
   const departments = [
-    'Human Resources',
-    'Information Technology',
-    'Marketing',
-    'Finance',
-    'Operations',
-    'Engineering',
-    'Research & Development',
-    'Quality Assurance',
-    'Pipelines Division',
-    'Refineries',
+    "Human Resources",
+    "Information Technology",
+    "Marketing",
+    "Finance",
+    "Operations",
+    "Engineering",
+    "Research & Development",
+    "Quality Assurance",
+    "Pipelines Division",
+    "Refineries",
   ];
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
-      setErrors(prev => ({
-        ...prev,
-        [name]: ''
-      }));
+      setErrors((prev) => ({ ...prev, [name]: "" }));
+    }
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fieldName: string) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const allowedTypes: Record<string, readonly string[]> = {
+      photo: ["image/jpeg", "image/jpg", "image/png"],
+      resume: ["application/pdf"],
+      collegeId: ["application/pdf", "image/jpeg", "image/jpg", "image/png"],
+      lastSemesterResult: ["application/pdf", "image/jpeg", "image/jpg", "image/png"],
+      noc: ["application/pdf"],
+      idProof: ["application/pdf", "image/jpeg", "image/jpg", "image/png"],
+      otherDocument: ["application/pdf", "image/jpeg", "image/jpg", "image/png"],
+    };
+
+    if (!allowedTypes[fieldName].includes(file.type)) {
+      alert(`Invalid file type for ${fieldName}. Allowed: ${allowedTypes[fieldName].join(", ")}`);
+      e.target.value = "";
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      alert("File size exceeds 5MB.");
+      e.target.value = "";
+      return;
+    }
+
+    setFormData((prev) => ({ ...prev, [fieldName]: file }));
+    if (errors[fieldName]) {
+      setErrors((prev) => ({ ...prev, [fieldName]: "" }));
     }
   };
 
   const validateForm = () => {
     const newErrors: Record<string, string> = {};
 
-    if (!formData.fullName.trim()) newErrors.fullName = 'Full name is required';
-    if (!formData.email.trim()) newErrors.email = 'Email is required';
-    if (!formData.phone.trim()) newErrors.phone = 'Phone number is required';
-    if (!formData.collegeName.trim()) newErrors.collegeName = 'College name is required';
-    if (!formData.course.trim()) newErrors.course = 'Course is required';
-    if (!formData.semester.trim()) newErrors.semester = 'Semester is required';
-    if (!formData.rollNumber.trim()) newErrors.rollNumber = 'Roll number is required';
-    if (!formData.department) newErrors.department = 'Department is required';
-    if (!formData.startDate) newErrors.startDate = 'Start date is required';
-    if (!formData.endDate) newErrors.endDate = 'End date is required';
-    if (!formData.address.trim()) newErrors.address = 'Address is required';
-    if (!formData.photo) newErrors.photo = 'Photo is required';
-    if (!formData.resume) newErrors.resume = 'Resume is required';
-    if (!formData.collegeId) newErrors.collegeId = 'College ID is required';
-    if (!formData.lastSemesterResult) newErrors.lastSemesterResult = 'Last semester result is required';
-    if (!formData.idProof) newErrors.idProof = 'ID proof is required';
+    if (!formData.fullName.trim()) newErrors.fullName = "Full name is required";
+    if (!formData.email.trim()) newErrors.email = "Email is required";
+    if (!formData.phone.trim()) newErrors.phone = "Phone number is required";
+    if (!formData.collegeName.trim()) newErrors.collegeName = "College name is required";
+    if (!formData.course.trim()) newErrors.course = "Course is required";
+    if (!formData.semester.trim()) newErrors.semester = "Semester is required";
+    if (!formData.rollNumber.trim()) newErrors.rollNumber = "Roll number is required";
+    if (!formData.department) newErrors.department = "Department is required";
+    if (!formData.startDate) newErrors.startDate = "Preferred start date is required";
+    if (!formData.endDate) newErrors.endDate = "Preferred end date is required";
+    if (!formData.address.trim()) newErrors.address = "Address is required";
+    if (!formData.photo) newErrors.photo = "Photo is required";
+    if (!formData.resume) newErrors.resume = "Resume is required";
+    if (!formData.collegeId) newErrors.collegeId = "College ID is required";
+    if (!formData.lastSemesterResult) newErrors.lastSemesterResult = "Last semester result is required";
+    if (!formData.noc) newErrors.noc = "NOC is required";
+    if (!formData.idProof) newErrors.idProof = "ID proof is required";
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (formData.email && !emailRegex.test(formData.email)) {
-      newErrors.email = 'Please enter a valid email address';
+      newErrors.email = "Invalid email address";
     }
 
     if (formData.startDate && formData.endDate) {
-      const start = new Date(formData.startDate);
-      const end = new Date(formData.endDate);
-      if (end <= start) {
-        newErrors.endDate = 'End date must be after start date';
+      if (new Date(formData.endDate) <= new Date(formData.startDate)) {
+        newErrors.endDate = "Preferred end date must be after preferred start date";
       }
     }
 
@@ -104,598 +126,443 @@ const AddInternDetails: React.FC<AddInternDetailsProps> = ({ user }) => {
     return Object.keys(newErrors).length === 0;
   };
 
-  // This function assumes the `user` object from your `useAuth` hook is available in this scope.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!validateForm()) {
-      return;
-    }
-
-    // Add a check to ensure a user is logged in before submitting.
-    if (!user) {
-      alert('Error: You must be logged in to register an intern.');
-      return;
-    }
+    if (!validateForm()) return;
 
     setIsSubmitting(true);
-
-    // Create the data object to be sent to the API.
-    // We are adding `internId` here to satisfy the backend validation error.
-    const internData = {
-      internId: user._id, // Add the logged-in user's ID to satisfy the backend.
-      name: formData.fullName,
-      email: formData.email,
-      phone: formData.phone,
-      institute: formData.collegeName,
-      course: formData.course,
-      semester: formData.semester,
-      rollNumber: formData.rollNumber,
-      department: formData.department,
-      startDate: formData.startDate,
-      endDate: formData.endDate,
-      address: formData.address,
-      referredBy: user.name, // Consistently use the logged-in user's info
-      referredByEmpId: user.empId, // Consistently use the logged-in user's info
-      photo: formData.photo,
-      resume: formData.resume,
-      collegeId: formData.collegeId,
-      lastSemesterResult: formData.lastSemesterResult,
-      noc: formData.noc,
-      idProof: formData.idProof,
-      otherDocument: formData.otherDocument,
-    };
+    setProgressMessage("Submitting your application...");
 
     try {
-      // Call the API with the complete intern data
-      const response = await internAPI.createApplication(internData);
+      const multipartFormData = new FormData();
 
-      if (response.success && response.data) {
-        // Use a more modern, non-blocking notification instead of alert()
-        // For now, we'll keep alert() as per the original code.
-        alert(`Intern registered successfully!\nIntern ID: ${response.data.intern.internId}`);
-        
-        // Reset the form fields after successful submission
-        setFormData({
-          fullName: '',
-          email: '',
-          phone: '',
-          collegeName: '',
-          course: '',
-          semester: '',
-          rollNumber: '',
-          department: '',
-          startDate: '',
-          endDate: '',
-          address: '',
-          photo: null,
-          resume: null,
-          collegeId: null,
-          lastSemesterResult: null,
-          noc: null,
-          idProof: null,
-          otherDocument: null,
-          referredBy: user.name,
-          referredByEmpId: user.empId,
-        });
+      // Append all text fields:
+      multipartFormData.append("fullName", formData.fullName);
+      multipartFormData.append("email", formData.email);
+      multipartFormData.append("phone", formData.phone);
+      multipartFormData.append("collegeName", formData.collegeName);
+      multipartFormData.append("course", formData.course);
+      multipartFormData.append("semester", formData.semester);
+      multipartFormData.append("rollNumber", formData.rollNumber);
+      multipartFormData.append("department", formData.department);
+      multipartFormData.append("startDate", formData.startDate);
+      multipartFormData.append("endDate", formData.endDate);
+      multipartFormData.append("address", formData.address);
+      multipartFormData.append("referredBy", formData.referredBy);
+      multipartFormData.append("referredByEmpId", formData.referredEmpId);
 
-        // Clear the file input fields
-        const fileInputs = ['photo', 'resume', 'collegeId', 'lastSemesterResult', 'noc', 'idProof', 'otherDocument'];
-        fileInputs.forEach(inputId => {
-          const input = document.getElementById(inputId) as HTMLInputElement;
-          if (input) input.value = '';
-        });
+      // Append files if present:
+      const fileFields = [
+        "photo",
+        "resume",
+        "collegeId",
+        "lastSemesterResult",
+        "noc",
+        "idProof",
+        "otherDocument",
+      ] as const;
 
-      } else {
-        alert(`Error: ${response.error || 'Failed to submit application.'}`);
+      fileFields.forEach((field) => {
+        const file = formData[field];
+        if (file) multipartFormData.append(field, file);
+      });
+
+      // Compose URL carefully to avoid duplicate '/api/api'
+      const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
+      const url = baseUrl.endsWith("/")
+        ? `${baseUrl}applications`
+        : `${baseUrl}/applications`;
+
+      const token = localStorage.getItem("authToken");
+
+      const response = await fetch(url, {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        body: multipartFormData,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Failed to submit application");
       }
-    } catch (error) {
-      console.error('Submission error:', error);
-      alert('An error occurred. Please check the console and backend logs for details.');
+
+      alert(`Application submitted successfully!`);
+
+      // Reset form data and clear files
+      setFormData({
+        fullName: "",
+        email: "",
+        phone: "",
+        collegeName: "",
+        course: "",
+        semester: "",
+        rollNumber: "",
+        department: "",
+        startDate: "",
+        endDate: "",
+        address: "",
+        photo: null,
+        resume: null,
+        collegeId: null,
+        lastSemesterResult: null,
+        noc: null,
+        idProof: null,
+        otherDocument: null,
+        referredBy: user.name,
+        referredEmpId: user.empId || "",
+      });
+
+      // Clear file inputs visually:
+      document.querySelectorAll("input[type='file']").forEach((input) => {
+        (input as HTMLInputElement).value = "";
+      });
+    } catch (error: any) {
+      alert(error.message || "An error occurred during submission.");
     } finally {
       setIsSubmitting(false);
-    }
-  };
-
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>, fieldName: string) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const allowedTypes: Record<string, string[]> = {
-        photo: ['image/jpeg', 'image/jpg', 'image/png'],
-        resume: ['application/pdf'],
-        collegeId: ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'],
-        lastSemesterResult: ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'],
-        noc: ['application/pdf'],
-        idProof: ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'],
-        otherDocument: ['application/pdf', 'image/jpeg', 'image/jpg', 'image/png'],
-      };
-
-      if (allowedTypes[fieldName] && !allowedTypes[fieldName].includes(file.type)) {
-        alert(`Please select a valid file type for ${fieldName}`);
-        e.target.value = '';
-        return;
-      }
-
-      if (file.size > 5 * 1024 * 1024) {
-        alert('File size should not exceed 5MB');
-        e.target.value = '';
-        return;
-      }
-
-      setFormData(prev => ({
-        ...prev,
-        [fieldName]: file
-      }));
-
-      if (errors[fieldName]) {
-        setErrors(prev => ({
-          ...prev,
-          [fieldName]: ''
-        }));
-      }
+      setProgressMessage(null);
     }
   };
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <div className="bg-white rounded-lg shadow-md p-8">
-        <div className="flex items-center space-x-3 mb-6">
-          <UserPlus className="h-8 w-8 text-blue-600" />
-          <h2 className="text-2xl font-bold text-gray-800">
-            {user.role === 'employee' ? 'Refer an Intern' : 'Add Intern Details'}
+    <div className="max-w-5xl mx-auto px-4">
+      <div className="bg-white shadow rounded p-8">
+        <div className="flex items-center mb-6 space-x-3">
+          <UserPlus className="text-blue-600" size={32} />
+          <h2 className="text-2xl font-bold text-gray-700">
+            {user.role === "employee" ? "Refer an Intern" : "Add Intern Details"}
           </h2>
         </div>
 
-        <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-lg mb-6">
-          <p className="text-blue-700">
-            {user.role === 'employee' 
-              ? 'Fill in the details of the intern you want to refer. Your referral will be reviewed by the L&D team.'
-              : 'Add comprehensive intern details including all required documents for the onboarding process.'
-            }
-          </p>
+        <div className="mb-6 border-l-4 border-blue-500 bg-blue-50 p-4 text-blue-700 rounded">
+          {user.role === "employee"
+            ? "Fill in the intern's details and upload required documents to refer."
+            : "Fill complete details and upload documents to onboard a new intern."}
         </div>
 
+        {progressMessage && (
+          <div className="mb-4 rounded bg-yellow-100 p-3 text-yellow-800">{progressMessage}</div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-6">
-          <div className="bg-gray-50 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-700 mb-4">Referral Information</h3>
-            <div className="grid md:grid-cols-2 gap-4">
+          {/* Referral Info */}
+          <fieldset disabled>
+            <legend className="font-semibold text-gray-700 mb-2">Referral Information</legend>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Referred By</label>
                 <input
                   type="text"
                   value={formData.referredBy}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
-                  disabled
+                  readOnly
+                  className="w-full bg-gray-100 border border-gray-300 rounded px-3 py-2"
                 />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Employee ID</label>
                 <input
                   type="text"
-                  value={formData.referredByEmpId}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100"
-                  disabled
+                  value={formData.referredEmpId}
+                  readOnly
+                  className="w-full bg-gray-100 border border-gray-300 rounded px-3 py-2"
                 />
               </div>
             </div>
-          </div>
+          </fieldset>
 
-          <div className="bg-gray-50 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-700 mb-4">Intern's Personal Information</h3>
-            <div className="grid md:grid-cols-2 gap-4">
+          {/* Personal Info */}
+          <fieldset>
+            <legend className="font-semibold text-gray-700 mb-2">Personal Information</legend>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Full Name */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Full Name <span className="text-red-500">*</span>
+                  Full Name <sup className="text-red-600">*</sup>
                 </label>
                 <input
                   type="text"
                   name="fullName"
                   value={formData.fullName}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.fullName ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.fullName ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
                   placeholder="Enter full name"
                 />
-                {errors.fullName && <p className="text-red-500 text-sm mt-1">{errors.fullName}</p>}
+                {errors.fullName && <p className="text-red-600 mt-1 text-sm">{errors.fullName}</p>}
               </div>
 
+              {/* Email */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Email <span className="text-red-500">*</span>
+                  Email <sup className="text-red-600">*</sup>
                 </label>
                 <input
                   type="email"
                   name="email"
                   value={formData.email}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.email ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.email ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
                   placeholder="Enter email address"
                 />
-                {errors.email && <p className="text-red-500 text-sm mt-1">{errors.email}</p>}
+                {errors.email && <p className="text-red-600 mt-1 text-sm">{errors.email}</p>}
               </div>
 
+              {/* Phone */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Phone Number <span className="text-red-500">*</span>
+                  Phone Number <sup className="text-red-600">*</sup>
                 </label>
                 <input
                   type="tel"
                   name="phone"
                   value={formData.phone}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.phone ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.phone ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
                   placeholder="Enter phone number"
                 />
-                {errors.phone && <p className="text-red-500 text-sm mt-1">{errors.phone}</p>}
+                {errors.phone && <p className="text-red-600 mt-1 text-sm">{errors.phone}</p>}
               </div>
-            </div>
 
-            <div className="mt-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Address <span className="text-red-500">*</span>
-              </label>
-              <textarea
-                name="address"
-                value={formData.address}
-                onChange={handleInputChange}
-                rows={3}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                  errors.address ? 'border-red-500' : 'border-gray-300'
-                }`}
-                placeholder="Enter complete address"
-              />
-              {errors.address && <p className="text-red-500 text-sm mt-1">{errors.address}</p>}
-            </div>
+              {/* Address */}
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Address <sup className="text-red-600">*</sup>
+                </label>
+                <textarea
+                  name="address"
+                  value={formData.address}
+                  onChange={handleInputChange}
+                  rows={3}
+                  className={`w-full resize-y border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.address ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
+                  }`}
+                  placeholder="Enter full address"
+                />
+                {errors.address && <p className="text-red-600 mt-1 text-sm">{errors.address}</p>}
+              </div>
 
-            <div className="mt-4">
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Upload Photo <span className="text-red-500">*</span>
-              </label>
-              <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-gray-400 transition-colors duration-200">
-                <div className="space-y-1 text-center">
-                  <Camera className="mx-auto h-8 w-8 text-gray-400" />
-                  <div className="flex text-sm text-gray-600">
-                    <label htmlFor="photo" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500">
-                      <span>Upload photo</span>
-                      <input
-                        id="photo"
-                        type="file"
-                        accept="image/jpeg,image/jpg,image/png"
-                        onChange={(e) => handleFileChange(e, 'photo')}
-                        className="sr-only"
-                      />
-                    </label>
-                  </div>
-                  <p className="text-xs text-gray-500">JPG, PNG up to 5MB</p>
-                  {formData.photo && (
-                    <p className="text-sm text-green-600">{formData.photo.name}</p>
-                  )}
+              {/* Photo Upload */}
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Photo <sup className="text-red-600">*</sup>
+                </label>
+                <div className="flex cursor-pointer items-center rounded border-2 border-dashed border-gray-300 p-4 hover:border-blue-500 bg-white">
+                  <Camera className="mr-3 text-gray-400" size={24} />
+                  <label htmlFor="photo" className="text-gray-700">
+                    Select Photo
+                    <input
+                      type="file"
+                      id="photo"
+                      accept="image/jpeg,image/jpg,image/png"
+                      onChange={(e) => handleFileChange(e, "photo")}
+                      className="hidden"
+                    />
+                  </label>
                 </div>
+                {formData.photo && (
+                  <p className="text-green-600 mt-1 truncate text-sm">{formData.photo.name}</p>
+                )}
+                {errors.photo && <p className="text-red-600 mt-1 text-sm">{errors.photo}</p>}
               </div>
-              {errors.photo && <p className="text-red-500 text-sm mt-1">{errors.photo}</p>}
             </div>
-          </div>
+          </fieldset>
 
-          <div className="bg-gray-50 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-700 mb-4">Intern's Academic Information</h3>
-            <div className="grid md:grid-cols-2 gap-4">
+          {/* Academic Info */}
+          <fieldset>
+            <legend className="font-semibold text-gray-700 mb-2">Academic Information</legend>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* College */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  College/University Name <span className="text-red-500">*</span>
+                  College/University <sup className="text-red-600">*</sup>
                 </label>
                 <input
                   type="text"
                   name="collegeName"
                   value={formData.collegeName}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.collegeName ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.collegeName ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
-                  placeholder="Enter college/university name"
+                  placeholder="Enter college/university"
                 />
-                {errors.collegeName && <p className="text-red-500 text-sm mt-1">{errors.collegeName}</p>}
+                {errors.collegeName && (
+                  <p className="text-red-600 mt-1 text-sm">{errors.collegeName}</p>
+                )}
               </div>
 
+              {/* Course */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Course <span className="text-red-500">*</span>
+                  Course <sup className="text-red-600">*</sup>
                 </label>
                 <input
                   type="text"
                   name="course"
                   value={formData.course}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.course ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.course ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
-                  placeholder="Enter course name"
+                  placeholder="Enter course"
                 />
-                {errors.course && <p className="text-red-500 text-sm mt-1">{errors.course}</p>}
+                {errors.course && <p className="text-red-600 mt-1 text-sm">{errors.course}</p>}
               </div>
 
+              {/* Semester */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Semester/Year <span className="text-red-500">*</span>
+                  Semester/Year <sup className="text-red-600">*</sup>
                 </label>
                 <input
                   type="text"
                   name="semester"
                   value={formData.semester}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.semester ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.semester ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
                   placeholder="Enter semester/year"
                 />
-                {errors.semester && <p className="text-red-500 text-sm mt-1">{errors.semester}</p>}
+                {errors.semester && <p className="text-red-600 mt-1 text-sm">{errors.semester}</p>}
               </div>
 
+              {/* Roll Number */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Roll Number <span className="text-red-500">*</span>
+                  Roll Number <sup className="text-red-600">*</sup>
                 </label>
                 <input
                   type="text"
                   name="rollNumber"
                   value={formData.rollNumber}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.rollNumber ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.rollNumber ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
                   placeholder="Enter roll number"
                 />
-                {errors.rollNumber && <p className="text-red-500 text-sm mt-1">{errors.rollNumber}</p>}
+                {errors.rollNumber && <p className="text-red-600 mt-1 text-sm">{errors.rollNumber}</p>}
               </div>
             </div>
-          </div>
+          </fieldset>
 
-          <div className="bg-gray-50 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-700 mb-4">Internship Details</h3>
-            <div className="grid md:grid-cols-2 gap-4">
+          {/* Internship Details */}
+          <fieldset>
+            <legend className="font-semibold text-gray-700 mb-2">Internship Details</legend>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Department */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Department <span className="text-red-500">*</span>
+                  Department <sup className="text-red-600">*</sup>
                 </label>
                 <select
                   name="department"
                   value={formData.department}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.department ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.department ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
                 >
                   <option value="">Select Department</option>
-                  {departments.map(dept => (
-                    <option key={dept} value={dept}>{dept}</option>
+                  {departments.map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
                   ))}
                 </select>
-                {errors.department && <p className="text-red-500 text-sm mt-1">{errors.department}</p>}
+                {errors.department && <p className="text-red-600 mt-1 text-sm">{errors.department}</p>}
               </div>
 
+              {/* Dates */}
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Start Date <span className="text-red-500">*</span>
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Preferred Start Date <sup className="text-red-600">*</sup></label>
                 <input
                   type="date"
                   name="startDate"
                   value={formData.startDate}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.startDate ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.startDate ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
                 />
-                {errors.startDate && <p className="text-red-500 text-sm mt-1">{errors.startDate}</p>}
+                {errors.startDate && <p className="text-red-600 mt-1 text-sm">{errors.startDate}</p>}
               </div>
-
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  End Date <span className="text-red-500">*</span>
-                </label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Preferred End Date <sup className="text-red-600">*</sup></label>
                 <input
                   type="date"
                   name="endDate"
                   value={formData.endDate}
                   onChange={handleInputChange}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 ${
-                    errors.endDate ? 'border-red-500' : 'border-gray-300'
+                  className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${
+                    errors.endDate ? "border-red-600 ring-red-600" : "border-gray-300 ring-blue-500"
                   }`}
                 />
-                {errors.endDate && <p className="text-red-500 text-sm mt-1">{errors.endDate}</p>}
+                {errors.endDate && <p className="text-red-600 mt-1 text-sm">{errors.endDate}</p>}
               </div>
             </div>
-          </div>
+          </fieldset>
 
-          <div className="bg-gray-50 rounded-lg p-6">
-            <h3 className="text-lg font-semibold text-gray-700 mb-4">
-              <Upload className="inline h-5 w-5 mr-2" />
-              Document Uploads
-            </h3>
-            <div className="grid md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Resume <span className="text-red-500">*</span>
-                </label>
-                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-gray-400 transition-colors duration-200">
-                  <div className="space-y-1 text-center">
-                    <FileText className="mx-auto h-6 w-6 text-gray-400" />
-                    <div className="flex text-sm text-gray-600">
-                      <label htmlFor="resume" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500">
-                        <span>Upload resume</span>
-                        <input
-                          id="resume"
-                          type="file"
-                          accept=".pdf"
-                          onChange={(e) => handleFileChange(e, 'resume')}
-                          className="sr-only"
-                        />
-                      </label>
-                    </div>
-                    <p className="text-xs text-gray-500">PDF up to 5MB</p>
-                    {formData.resume && (
-                      <p className="text-sm text-green-600">{formData.resume.name}</p>
-                    )}
+          {/* Document Uploads */}
+          <fieldset>
+            <legend className="font-semibold text-gray-700 mb-2 flex items-center gap-2">
+              <Upload size={20} /> Document Uploads
+            </legend>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {[
+                { label: "Resume", key: "resume", required: true, accept: ".pdf" },
+                { label: "College ID", key: "collegeId", required: true, accept: ".pdf,image/jpeg,image/jpg,image/png" },
+                { label: "Last Semester Result", key: "lastSemesterResult", required: true, accept: ".pdf,image/jpeg,image/jpg,image/png" },
+                { label: "NOC", key: "noc", required: true, accept: ".pdf" },
+                { label: "ID Proof", key: "idProof", required: true, accept: ".pdf,image/jpeg,image/jpg,image/png" },
+                { label: "Other Document (if required)", key: "otherDocument", required: false, accept: ".pdf,image/jpeg,image/jpg,image/png" },
+              ].map(({ label, key, required, accept }) => (
+                <div key={key}>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    {label} {required && <sup className="text-red-600">*</sup>}
+                  </label>
+                  <div className="flex cursor-pointer items-center rounded border-2 border-dashed border-gray-300 p-4 hover:border-blue-500 bg-white">
+                    <FileText className="mr-3 text-gray-400" size={20} />
+                    <label htmlFor={key} className="text-gray-700">
+                      Select {label}
+                      <input
+                        type="file"
+                        id={key}
+                        accept={accept}
+                        onChange={(e) => handleFileChange(e, key)}
+                        className="hidden"
+                      />
+                    </label>
                   </div>
+                  {formData[key] && (
+                    <p className="text-green-600 mt-1 truncate text-sm">{formData[key]?.name}</p>
+                  )}
+                  {errors[key] && <p className="text-red-600 mt-1 text-sm">{errors[key]}</p>}
                 </div>
-                {errors.resume && <p className="text-red-500 text-sm mt-1">{errors.resume}</p>}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  College ID <span className="text-red-500">*</span>
-                </label>
-                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-gray-400 transition-colors duration-200">
-                  <div className="space-y-1 text-center">
-                    <FileText className="mx-auto h-6 w-6 text-gray-400" />
-                    <div className="flex text-sm text-gray-600">
-                      <label htmlFor="collegeId" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500">
-                        <span>Upload college ID</span>
-                        <input
-                          id="collegeId"
-                          type="file"
-                          accept=".pdf,image/jpeg,image/jpg,image/png"
-                          onChange={(e) => handleFileChange(e, 'collegeId')}
-                          className="sr-only"
-                        />
-                      </label>
-                    </div>
-                    <p className="text-xs text-gray-500">PDF, JPG, PNG up to 5MB</p>
-                    {formData.collegeId && (
-                      <p className="text-sm text-green-600">{formData.collegeId.name}</p>
-                    )}
-                  </div>
-                </div>
-                {errors.collegeId && <p className="text-red-500 text-sm mt-1">{errors.collegeId}</p>}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Last Semester Result <span className="text-red-500">*</span>
-                </label>
-                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-gray-400 transition-colors duration-200">
-                  <div className="space-y-1 text-center">
-                    <FileText className="mx-auto h-6 w-6 text-gray-400" />
-                    <div className="flex text-sm text-gray-600">
-                      <label htmlFor="lastSemesterResult" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500">
-                        <span>Upload result</span>
-                        <input
-                          id="lastSemesterResult"
-                          type="file"
-                          accept=".pdf,image/jpeg,image/jpg,image/png"
-                          onChange={(e) => handleFileChange(e, 'lastSemesterResult')}
-                          className="sr-only"
-                        />
-                      </label>
-                    </div>
-                    <p className="text-xs text-gray-500">PDF, JPG, PNG up to 5MB</p>
-                    {formData.lastSemesterResult && (
-                      <p className="text-sm text-green-600">{formData.lastSemesterResult.name}</p>
-                    )}
-                  </div>
-                </div>
-                {errors.lastSemesterResult && <p className="text-red-500 text-sm mt-1">{errors.lastSemesterResult}</p>}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  ID Proof (Aadhar/PAN) <span className="text-red-500">*</span>
-                </label>
-                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-gray-400 transition-colors duration-200">
-                  <div className="space-y-1 text-center">
-                    <FileText className="mx-auto h-6 w-6 text-gray-400" />
-                    <div className="flex text-sm text-gray-600">
-                      <label htmlFor="idProof" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500">
-                        <span>Upload ID proof</span>
-                        <input
-                          id="idProof"
-                          type="file"
-                          accept=".pdf,image/jpeg,image/jpg,image/png"
-                          onChange={(e) => handleFileChange(e, 'idProof')}
-                          className="sr-only"
-                        />
-                      </label>
-                    </div>
-                    <p className="text-xs text-gray-500">PDF, JPG, PNG up to 5MB</p>
-                    {formData.idProof && (
-                      <p className="text-sm text-green-600">{formData.idProof.name}</p>
-                    )}
-                  </div>
-                </div>
-                {errors.idProof && <p className="text-red-500 text-sm mt-1">{errors.idProof}</p>}
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  NOC (No Objection Certificate)
-                </label>
-                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-gray-400 transition-colors duration-200">
-                  <div className="space-y-1 text-center">
-                    <FileText className="mx-auto h-6 w-6 text-gray-400" />
-                    <div className="flex text-sm text-gray-600">
-                      <label htmlFor="noc" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500">
-                        <span>Upload NOC</span>
-                        <input
-                          id="noc"
-                          type="file"
-                          accept=".pdf"
-                          onChange={(e) => handleFileChange(e, 'noc')}
-                          className="sr-only"
-                        />
-                      </label>
-                    </div>
-                    <p className="text-xs text-gray-500">PDF up to 5MB</p>
-                    {formData.noc && (
-                      <p className="text-sm text-green-600">{formData.noc.name}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Other Document (if asked by guide)
-                </label>
-                <div className="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md hover:border-gray-400 transition-colors duration-200">
-                  <div className="space-y-1 text-center">
-                    <FileText className="mx-auto h-6 w-6 text-gray-400" />
-                    <div className="flex text-sm text-gray-600">
-                      <label htmlFor="otherDocument" className="relative cursor-pointer bg-white rounded-md font-medium text-blue-600 hover:text-blue-500">
-                        <span>Upload document</span>
-                        <input
-                          id="otherDocument"
-                          type="file"
-                          accept=".pdf,image/jpeg,image/jpg,image/png"
-                          onChange={(e) => handleFileChange(e, 'otherDocument')}
-                          className="sr-only"
-                        />
-                      </label>
-                    </div>
-                    <p className="text-xs text-gray-500">PDF, JPG, PNG up to 5MB</p>
-                    {formData.otherDocument && (
-                      <p className="text-sm text-green-600">{formData.otherDocument.name}</p>
-                    )}
-                  </div>
-                </div>
-              </div>
+              ))}
             </div>
-          </div>
+          </fieldset>
 
-          <div className="flex justify-end">
+          <div>
             <button
               type="submit"
               disabled={isSubmitting}
-              className={`flex items-center space-x-2 px-6 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200 ${
-                isSubmitting ? 'opacity-50 cursor-not-allowed' : ''
-              }`}
+              className="inline-flex items-center gap-2 rounded bg-blue-600 px-6 py-3 font-semibold text-white disabled:opacity-50"
             >
-              <Save className="h-4 w-4" />
-              <span>{isSubmitting ? 'Submitting...' : user.role === 'employee' ? 'Submit Referral' : 'Submit Application'}</span>
+              <Save size={18} />
+              {isSubmitting
+                ? "Submitting..."
+                : user.role === "employee"
+                ? "Submit Referral"
+                : "Submit Application"}
             </button>
           </div>
         </form>

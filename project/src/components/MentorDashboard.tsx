@@ -1,15 +1,15 @@
-import React, { useState } from 'react';
-import { Users, FileText, Plus, Edit, Star, Calendar, CheckCircle, Clock, AlertCircle, Search, MessageCircle, Eye, Download } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Users, FileText, Plus, Edit, Calendar, CheckCircle, AlertCircle, Search, Eye, Download, Award } from 'lucide-react';
 
 interface User {
   empId: string;
-  role: 'employee' | 'ld_team' | 'intern' | 'mentor';
+  role: 'employee' | 'ld_team' | 'intern' | 'mentor' | 'hod';
   name: string;
+  department: string;
 }
 
 interface MentorDashboardProps {
   user: User;
-  activeTab: 'dashboard' | 'projects';
 }
 
 interface Intern {
@@ -20,9 +20,12 @@ interface Intern {
   startDate: string;
   endDate: string;
   status: 'Active' | 'Completed';
-  progress: number;
+  // Removed progress field - not needed
   email: string;
   phone: string;
+  course: string;
+  institute: string;
+  assignedDate: string;
 }
 
 interface Task {
@@ -51,19 +54,6 @@ interface ProjectSubmission {
   grade?: string;
 }
 
-interface Review {
-  id: string;
-  internId: string;
-  mentor: string;
-  rating: number;
-  communication: number;
-  technical: number;
-  teamwork: number;
-  initiative: number;
-  comments: string;
-  date: string;
-}
-
 interface Meeting {
   id: string;
   internId: string;
@@ -76,98 +66,253 @@ interface Meeting {
   agenda?: string;
 }
 
-const MentorDashboard: React.FC<MentorDashboardProps> = ({ user, activeTab }) => {
-  const [currentTab, setCurrentTab] = useState(activeTab);
+interface NOCRequest {
+  id: string;
+  internId: string;
+  internName: string;
+  department: string;
+  projectTitle: string;
+  projectStatus: string;
+  requestDate: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  rejectionReason?: string;
+  certificateSent?: boolean;
+}
+
+const MentorDashboard: React.FC<MentorDashboardProps> = ({ user }) => {
   const [showTaskForm, setShowTaskForm] = useState(false);
-  const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [showMeetingForm, setShowMeetingForm] = useState(false);
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [selectedProject, setSelectedProject] = useState<ProjectSubmission | null>(null);
   const [selectedIntern, setSelectedIntern] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [myInterns, setMyInterns] = useState<Intern[]>([]);
+  const [projects, setProjects] = useState<ProjectSubmission[]>([]);
+  const [nocRequests, setNocRequests] = useState<NOCRequest[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Mock data - interns assigned to this mentor
-  const myInterns: Intern[] = [
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      name: 'Rahul Sharma',
-      department: 'Engineering',
-      startDate: '2025-01-15',
-      endDate: '2025-03-15',
-      status: 'Active',
-      progress: 65,
-      email: 'rahul.sharma@college.edu',
-      phone: '9876543210'
-    },
-    {
-      id: '2',
-      internId: 'IOCL-123459',
-      name: 'Neha Gupta',
-      department: 'Engineering',
-      startDate: '2025-01-10',
-      endDate: '2025-03-10',
-      status: 'Active',
-      progress: 45,
-      email: 'neha.gupta@college.edu',
-      phone: '9876543213'
-    }
-  ];
+  // Fetch mentor's interns from API
+  const fetchMentorInterns = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
 
-  const [tasks, setTasks] = useState<Task[]>([
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      internName: 'Rahul Sharma',
-      title: 'Pipeline Safety Analysis',
-      description: 'Analyze safety protocols for oil pipeline systems',
-      dueDate: '2025-01-25',
-      status: 'In Progress',
-      priority: 'High',
-      assignedBy: user.name
-    }
-  ]);
+      const response = await fetch(`http://localhost:3001/api/mentor-requests/mentor/${user.empId}/interns`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
 
-  const [projectSubmissions, setProjectSubmissions] = useState<ProjectSubmission[]>([
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      internName: 'Rahul Sharma',
-      department: 'Engineering',
-      projectTitle: 'Pipeline Safety Analysis System',
-      description: 'Comprehensive analysis of pipeline safety protocols with recommendations for improvement',
-      submissionDate: '2025-01-18',
-      status: 'Submitted',
-      fileUrl: '/reports/pipeline-safety-analysis.pdf'
-    },
-    {
-      id: '2',
-      internId: 'IOCL-123459',
-      internName: 'Neha Gupta',
-      department: 'Engineering',
-      projectTitle: 'Environmental Impact Assessment',
-      description: 'Assessment of environmental impact of refinery operations',
-      submissionDate: '2025-01-19',
-      status: 'Submitted',
-      fileUrl: '/reports/environmental-impact.pdf'
+      if (!response.ok) {
+        throw new Error(`Failed to fetch interns: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        // Transform the data to match our interface
+        const transformedInterns = result.data.map((intern: any) => ({
+          id: intern._id || intern.id,
+          internId: intern.internId,
+          name: intern.internName, // Backend returns internName
+          department: intern.department,
+          startDate: new Date(intern.startDate).toLocaleDateString(),
+          endDate: new Date(intern.endDate).toLocaleDateString(),
+          status: intern.status === 'approved' ? 'Active' : intern.status, // Use backend status
+          email: intern.internEmail, // Backend returns internEmail
+          phone: intern.internPhone, // Backend returns internPhone
+          course: intern.course,
+          institute: intern.institute,
+          assignedDate: new Date(intern.requestDate).toLocaleDateString() // Backend returns requestDate
+        }));
+        
+        // Debug logging
+        console.log('Raw backend data:', result.data);
+        console.log('Transformed interns:', transformedInterns);
+        console.log('All interns:', transformedInterns);
+        
+        setMyInterns(transformedInterns);
+      } else {
+        throw new Error(result.message || 'Failed to fetch interns');
+      }
+    } catch (error) {
+      console.error('Error fetching mentor interns:', error);
+      setError(error instanceof Error ? error.message : 'Failed to fetch interns');
+    } finally {
+      setLoading(false);
     }
-  ]);
+  };
+
+  // Fetch mentor's projects from API
+  const fetchMentorProjects = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      const response = await fetch(`http://localhost:3001/api/mentor-requests/mentor/${user.empId}/projects`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch projects: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        // Debug logging
+        console.log('Raw backend projects data:', result.data);
+        
+        // Transform the data to match our interface
+        const transformedProjects = result.data.map((project: any) => {
+          const transformed = {
+            id: project._id,
+            internId: project.internId,
+            internName: project.internName,
+            department: project.department,
+            projectTitle: project.projectTitle,
+            description: project.description,
+            submissionDate: new Date(project.submissionDate).toLocaleDateString(),
+            status: project.status,
+            fileUrl: project.fileUrl,
+            feedback: project.feedback,
+            grade: project.grade
+          };
+          
+          // Debug logging for each project
+          console.log('Project transformation:', {
+            original: project,
+            transformed: transformed
+          });
+          
+          return transformed;
+        });
+        
+        console.log('Final transformed projects:', transformedProjects);
+        setProjects(transformedProjects);
+      } else {
+        console.error('Failed to fetch projects:', result.message);
+        setProjects([]); // Set empty array instead of mock data
+      }
+    } catch (error) {
+      console.error('Error fetching mentor projects:', error);
+      setProjects([]); // Set empty array instead of mock data
+    }
+  };
+
+  // Fetch mentor's tasks from API
+  const fetchMentorTasks = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      const response = await fetch(`http://localhost:3001/api/tasks`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch tasks: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        // Transform the data to match our interface
+        const transformedTasks = result.data.tasks.map((task: any) => ({
+          id: task._id,
+          internId: task.internId,
+          internName: task.internName,
+          title: task.title,
+          description: task.description,
+          dueDate: new Date(task.dueDate).toLocaleDateString(),
+          status: task.status,
+          priority: task.priority,
+          assignedBy: task.mentorName
+        }));
+        setTasks(transformedTasks);
+      } else {
+        console.error('Failed to fetch tasks:', result.message);
+        setTasks([]);
+      }
+    } catch (error) {
+      console.error('Error fetching mentor tasks:', error);
+      setTasks([]);
+    }
+  };
+
+  // Fetch mentor's NOC requests from API
+  const fetchNOCRequests = async () => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      const response = await fetch(`http://localhost:3001/api/noc-requests/mentor/${user.empId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch NOC requests: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        const transformedRequests = result.data.map((request: any) => ({
+          id: request._id,
+          internId: request.internId,
+          internName: request.internName,
+          department: request.department,
+          projectTitle: request.projectTitle,
+          projectStatus: request.projectStatus,
+          requestDate: new Date(request.requestDate).toLocaleDateString(),
+          status: request.status,
+          rejectionReason: request.rejectionReason,
+          certificateSent: request.certificateSent
+        }));
+        setNocRequests(transformedRequests);
+      } else {
+        console.error('Failed to fetch NOC requests:', result.message);
+        setNocRequests([]);
+      }
+    } catch (error) {
+      console.error('Error fetching NOC requests:', error);
+      setNocRequests([]);
+    }
+  };
+
+  useEffect(() => {
+    fetchMentorInterns();
+    fetchMentorProjects();
+    fetchMentorTasks();
+    fetchNOCRequests();
+  }, [user.empId]);
+
+  const [tasks, setTasks] = useState<Task[]>([]); // Initialize as empty array - no demo data
 
   const [taskForm, setTaskForm] = useState({
     internId: '',
     title: '',
     description: '',
     dueDate: '',
-    priority: 'Medium' as const,
-  });
-
-  const [feedbackForm, setFeedbackForm] = useState({
-    internId: '',
-    communication: 5,
-    technical: 5,
-    teamwork: 5,
-    initiative: 5,
-    comments: '',
+    priority: 'Medium' as 'Low' | 'Medium' | 'High',
   });
 
   const [meetingForm, setMeetingForm] = useState({
@@ -179,80 +324,294 @@ const MentorDashboard: React.FC<MentorDashboardProps> = ({ user, activeTab }) =>
     agenda: '',
   });
 
-  const handleTaskSubmit = (e: React.FormEvent) => {
+  const handleTaskSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (taskForm.internId && taskForm.title && taskForm.description && taskForm.dueDate) {
-      const internName = myInterns.find(intern => intern.internId === taskForm.internId)?.name || '';
-      const newTask: Task = {
-        id: Date.now().toString(),
-        internId: taskForm.internId,
-        internName,
-        title: taskForm.title,
-        description: taskForm.description,
-        dueDate: taskForm.dueDate,
-        status: 'Pending',
-        priority: taskForm.priority,
-        assignedBy: user.name
-      };
-      setTasks(prev => [...prev, newTask]);
-      setTaskForm({
-        internId: '',
-        title: '',
-        description: '',
-        dueDate: '',
-        priority: 'Medium',
-      });
-      setShowTaskForm(false);
-      alert('Task assigned successfully!');
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) {
+          throw new Error('No authentication token found');
+        }
+
+        const internName = myInterns.find(intern => intern.internId === taskForm.internId)?.name || '';
+        
+        const response = await fetch('http://localhost:3001/api/tasks', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            internId: taskForm.internId,
+            internName,
+            title: taskForm.title,
+            description: taskForm.description,
+            dueDate: taskForm.dueDate,
+            priority: taskForm.priority
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to assign task: ${response.statusText}`);
+        }
+
+        const result = await response.json();
+        if (result.success) {
+          // Add the new task to local state
+          const newTask: Task = {
+            id: result.data._id,
+            internId: taskForm.internId,
+            internName,
+            title: taskForm.title,
+            description: taskForm.description,
+            dueDate: taskForm.dueDate,
+            status: 'Pending',
+            priority: taskForm.priority,
+            assignedBy: user.name
+          };
+          
+          setTasks(prev => [...prev, newTask]);
+          
+          // Reset form
+          setTaskForm({
+            internId: '',
+            title: '',
+            description: '',
+            dueDate: '',
+            priority: 'Medium',
+          });
+          setShowTaskForm(false);
+          alert('Task assigned successfully!');
+        } else {
+          throw new Error(result.message || 'Failed to assign task');
+        }
+      } catch (error) {
+        console.error('Error assigning task:', error);
+        alert(`Failed to assign task: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
     }
   };
 
-  const handleFeedbackSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (feedbackForm.internId && feedbackForm.comments) {
-      alert('Feedback submitted successfully!');
-      setFeedbackForm({
-        internId: '',
-        communication: 5,
-        technical: 5,
-        teamwork: 5,
-        initiative: 5,
-        comments: '',
-      });
-      setShowFeedbackForm(false);
-    }
-  };
-
-  const handleMeetingSubmit = (e: React.FormEvent) => {
+  const handleMeetingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (meetingForm.internId && meetingForm.title && meetingForm.date && meetingForm.time) {
-      alert('Meeting scheduled successfully!');
-      setMeetingForm({
-        internId: '',
-        title: '',
-        date: '',
-        time: '',
-        type: 'Weekly Review',
-        agenda: '',
-      });
-      setShowMeetingForm(false);
+      try {
+        const token = localStorage.getItem('token');
+        if (!token) {
+          throw new Error('No authentication token found');
+        }
+
+        const internName = myInterns.find(intern => intern.internId === meetingForm.internId)?.name || '';
+        
+        const response = await fetch('http://localhost:3001/api/mentor-requests/meetings', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            internId: meetingForm.internId,
+            internName,
+            title: meetingForm.title,
+            date: meetingForm.date,
+            time: meetingForm.time,
+            type: meetingForm.type,
+            agenda: meetingForm.agenda
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to schedule meeting: ${response.statusText}`);
+        }
+
+        const result = await response.json();
+        if (result.success) {
+          // Reset form
+          setMeetingForm({
+            internId: '',
+            title: '',
+            date: '',
+            time: '',
+            type: 'Weekly Review',
+            agenda: '',
+          });
+          setShowMeetingForm(false);
+          alert('Meeting scheduled successfully!');
+        } else {
+          throw new Error(result.message || 'Failed to schedule meeting');
+        }
+      } catch (error) {
+        console.error('Error scheduling meeting:', error);
+        alert(`Failed to schedule meeting: ${error instanceof Error ? error.message : 'Unknown error'}`);
+      }
     }
   };
 
-  const handleProjectStatusUpdate = (projectId: string, status: 'Approved' | 'Rejected', feedback?: string, grade?: string) => {
-    setProjectSubmissions(prev => prev.map(project => 
-      project.id === projectId 
-        ? { ...project, status, feedback, grade }
-        : project
-    ));
-    setShowProjectModal(false);
-    setSelectedProject(null);
-    alert(`Project ${status.toLowerCase()} successfully!`);
+  const handleProjectStatusUpdate = async (projectId: string, status: 'Approved' | 'Rejected', feedback?: string, grade?: string) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      const response = await fetch(`http://localhost:3001/api/mentor-requests/projects/${projectId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          status,
+          feedback,
+          grade,
+          rejectionReason: status === 'Rejected' ? feedback : undefined
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to update project status: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        // Update local state
+        setProjects(prev => prev.map(project => 
+          project.id === projectId 
+            ? { ...project, status, feedback, grade }
+            : project
+        ));
+        setShowProjectModal(false);
+        setSelectedProject(null);
+        alert(`Project ${status.toLowerCase()} successfully!`);
+      } else {
+        throw new Error(result.message || 'Failed to update project status');
+      }
+    } catch (error) {
+      console.error('Error updating project status:', error);
+      alert(`Failed to update project status: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
   };
 
   const handleViewProject = (project: ProjectSubmission) => {
+    console.log('View project clicked:', project);
+    console.log('Project fileUrl:', project.fileUrl);
     setSelectedProject(project);
     setShowProjectModal(true);
+  };
+
+  const handleDownloadProject = (fileUrl: string | undefined, projectTitle: string) => {
+    console.log('Download project called with:', { fileUrl, projectTitle });
+    if (!fileUrl) {
+      console.log('No fileUrl provided, showing alert');
+      alert('No file available for download');
+      return;
+    }
+
+    try {
+      // Create the full URL to the backend
+      const fullUrl = `http://localhost:3001${fileUrl}`;
+      
+      // Create a temporary anchor element to trigger download
+      const link = document.createElement('a');
+      link.href = fullUrl;
+      link.download = `${projectTitle}.pdf`;
+      link.target = '_blank';
+      
+      // Add authorization header if needed
+      const token = localStorage.getItem('token');
+      if (token) {
+        // For authenticated downloads, we'll open in a new tab
+        window.open(fullUrl, '_blank');
+      } else {
+        // Fallback to direct download
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      }
+    } catch (error) {
+      console.error('Error downloading project:', error);
+      alert('Failed to download project file');
+    }
+  };
+
+  const handleViewProjectFile = (fileUrl: string | undefined) => {
+    console.log('View project file called with fileUrl:', fileUrl);
+    if (!fileUrl) {
+      console.log('No fileUrl provided, showing alert');
+      alert('No file available to view');
+      return;
+    }
+
+    try {
+      // Create the full URL to the backend
+      const fullUrl = `http://localhost:3001${fileUrl}`;
+      
+      // Open the file in a new tab for viewing
+      window.open(fullUrl, '_blank');
+    } catch (error) {
+      console.error('Error viewing project file:', error);
+      alert('Failed to open project file');
+    }
+  };
+
+  const handleNOCRequest = async () => {
+    if (!selectedIntern) {
+      alert('Please select an intern first');
+      return;
+    }
+
+    // Find the selected intern's approved project
+    const internProject = projects.find(project => 
+      project.internId === selectedIntern && 
+      (project.status === 'Approved' || project.status === 'Under Review')
+    );
+
+    if (!internProject) {
+      alert('Selected intern does not have an approved or under review project. Please ensure the project is approved first.');
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      // Debug logging
+      console.log('Submitting NOC request with data:', {
+        internId: selectedIntern,
+        projectId: internProject.id,
+        internProject: internProject
+      });
+
+      const response = await fetch('http://localhost:3001/api/noc-requests', {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          internId: selectedIntern,
+          projectId: internProject.id
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to submit NOC request: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        alert('NOC request submitted successfully! L&D team will be notified.');
+        setSelectedIntern('');
+        fetchNOCRequests(); // Refresh the NOC requests list
+      } else {
+        throw new Error(result.message || 'Failed to submit NOC request');
+      }
+    } catch (error) {
+      console.error('Error submitting NOC request:', error);
+      alert(`Failed to submit NOC request: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
   };
 
   const getStatusColor = (status: string) => {
@@ -291,7 +650,7 @@ const MentorDashboard: React.FC<MentorDashboardProps> = ({ user, activeTab }) =>
     }
   };
 
-  const filteredSubmissions = projectSubmissions.filter(submission =>
+  const filteredSubmissions = projects.filter(submission =>
     submission.internName.toLowerCase().includes(searchTerm.toLowerCase()) ||
     submission.projectTitle.toLowerCase().includes(searchTerm.toLowerCase())
   );
@@ -310,121 +669,212 @@ const MentorDashboard: React.FC<MentorDashboardProps> = ({ user, activeTab }) =>
           </p>
         </div>
 
-        {/* Tab Navigation */}
-        <div className="flex space-x-1 mb-6 bg-gray-100 p-1 rounded-lg">
-          <button
-            onClick={() => setCurrentTab('dashboard')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200 ${
-              currentTab === 'dashboard'
-                ? 'bg-blue-600 text-white'
-                : 'text-gray-600 hover:text-gray-800'
-            }`}
-          >
-            <Users className="h-4 w-4" />
-            <span>Intern Dashboard</span>
-          </button>
-          <button
-            onClick={() => setCurrentTab('projects')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200 ${
-              currentTab === 'projects'
-                ? 'bg-blue-600 text-white'
-                : 'text-gray-600 hover:text-gray-800'
-            }`}
-          >
-            <FileText className="h-4 w-4" />
-            <span>Submitted Projects</span>
-          </button>
-        </div>
+        {/* Loading State */}
+        {loading && (
+          <div className="flex items-center justify-center py-12">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+          </div>
+        )}
 
-        {/* Intern Dashboard Tab */}
-        {currentTab === 'dashboard' && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-700">My Interns</h3>
-              <div className="flex space-x-2">
-                <button 
-                  onClick={() => setShowTaskForm(true)}
-                  className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200"
+        {/* Error State */}
+        {error && !loading && (
+          <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-lg mb-6">
+            <div className="flex">
+              <div className="flex-shrink-0">
+                <AlertCircle className="h-5 w-5 text-red-400" />
+              </div>
+              <div className="ml-3">
+                <h3 className="text-sm font-medium text-red-800">Error Loading Data</h3>
+                <p className="mt-1 text-sm text-red-700">{error}</p>
+                <button
+                  onClick={fetchMentorInterns}
+                  className="mt-3 inline-flex items-center px-3 py-2 border border-transparent text-sm leading-4 font-medium rounded-md text-red-700 bg-red-100 hover:bg-red-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500"
                 >
-                  <Plus className="h-4 w-4" />
-                  <span>Assign Task</span>
-                </button>
-                <button 
-                  onClick={() => setShowFeedbackForm(true)}
-                  className="flex items-center space-x-2 px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors duration-200"
-                >
-                  <Star className="h-4 w-4" />
-                  <span>Give Feedback</span>
-                </button>
-                <button 
-                  onClick={() => setShowMeetingForm(true)}
-                  className="flex items-center space-x-2 px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors duration-200"
-                >
-                  <Calendar className="h-4 w-4" />
-                  <span>Schedule Meeting</span>
+                  Retry
                 </button>
               </div>
             </div>
+          </div>
+        )}
 
-            {/* Interns List */}
-            <div className="grid lg:grid-cols-2 gap-6">
-              {myInterns.map(intern => (
-                <div key={intern.id} className="bg-gray-50 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
-                      <h4 className="font-semibold text-gray-800">{intern.name}</h4>
-                      <p className="text-sm text-gray-600">{intern.internId}</p>
-                    </div>
-                    <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(intern.status)}`}>
-                      {intern.status}
-                    </span>
+        {/* Content - Only show when not loading and no errors */}
+        {!loading && !error && (
+          <>
+            {/* All Assignments Section */}
+            <div className="space-y-6">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-gray-700">My Interns</h3>
+                <div className="flex space-x-2">
+                  <button 
+                    onClick={() => setShowTaskForm(true)}
+                    className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200"
+                  >
+                    <Plus className="h-4 w-4" />
+                    <span>Assign Task</span>
+                  </button>
+                  <button 
+                    onClick={() => setShowMeetingForm(true)}
+                    className="flex items-center space-x-2 px-4 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors duration-200"
+                  >
+                    <Calendar className="h-4 w-4" />
+                    <span>Schedule Meeting</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Interns List */}
+              <div className="grid lg:grid-cols-2 gap-6">
+                {myInterns.length === 0 ? (
+                  <div className="col-span-2 text-center py-12">
+                    <Users className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+                    <h3 className="text-lg font-medium text-gray-900 mb-2">No Interns Assigned</h3>
+                    <p className="text-sm text-gray-600">
+                      You don't have any interns assigned yet. The HOD will assign interns to you when mentor requests are approved.
+                    </p>
                   </div>
-                  <div className="space-y-2 text-sm text-gray-600">
-                    <p><strong>Department:</strong> {intern.department}</p>
-                    <p><strong>Duration:</strong> {intern.startDate} to {intern.endDate}</p>
-                    <p><strong>Email:</strong> {intern.email}</p>
-                    <p><strong>Phone:</strong> {intern.phone}</p>
-                    <div>
-                      <p><strong>Progress:</strong> {intern.progress}%</p>
-                      <div className="w-full bg-gray-200 rounded-full h-2 mt-1">
-                        <div 
-                          className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                          style={{ width: `${intern.progress}%` }}
-                        />
+                ) : (
+                  myInterns.map(intern => (
+                  <div key={intern.id} className="bg-gray-50 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
+                    <div className="flex items-start justify-between mb-4">
+                      <div>
+                        <h4 className="font-semibold text-gray-800">{intern.name}</h4>
+                        <p className="text-sm text-gray-600">{intern.internId}</p>
+                      </div>
+                      <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(intern.status)}`}>
+                        {intern.status}
+                      </span>
+                    </div>
+                    <div className="space-y-2 text-sm text-gray-600">
+                      <p><strong>Department:</strong> {intern.department}</p>
+                      <p><strong>Duration:</strong> {intern.startDate} to {intern.endDate}</p>
+                      <p><strong>Email:</strong> {intern.email}</p>
+                      <p><strong>Phone:</strong> {intern.phone}</p>
+                      {/* Removed fake progress display - only show real data */}
+                    </div>
+                  </div>
+                ))
+                )}
+              </div>
+
+              {/* Assigned Tasks */}
+              <div>
+                <h4 className="text-lg font-semibold text-gray-700 mb-4">Assigned Tasks</h4>
+                <div className="space-y-4">
+                  {tasks.map(task => (
+                    <div key={task.id} className="bg-white border rounded-lg p-4">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-3 mb-2">
+                            <h5 className="font-semibold text-gray-800">{task.title}</h5>
+                            <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(task.status)}`}>
+                              {task.status}
+                            </span>
+                            <span className={`px-2 py-1 text-xs rounded-full ${getPriorityColor(task.priority)}`}>
+                              {task.priority}
+                            </span>
+                          </div>
+                          <p className="text-gray-600 mb-2">{task.description}</p>
+                          <div className="text-sm text-gray-500">
+                            <p><strong>Assigned to:</strong> {task.internName}</p>
+                            <p><strong>Due Date:</strong> {task.dueDate}</p>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
+                  ))}
                 </div>
-              ))}
+              </div>
             </div>
 
-            {/* Assigned Tasks */}
-            <div>
-              <h4 className="text-lg font-semibold text-gray-700 mb-4">Assigned Tasks</h4>
+            {/* Project Submissions Section */}
+            <div className="space-y-6 mt-8">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-gray-700">Project Submissions</h3>
+                <div className="relative">
+                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Search submissions..."
+                  />
+                </div>
+              </div>
+
               <div className="space-y-4">
-                {tasks.map(task => (
-                  <div key={task.id} className="bg-white border rounded-lg p-4">
+                {filteredSubmissions.map(submission => (
+                  <div key={submission.id} className="bg-gray-50 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
                     <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                       <div className="flex-1">
                         <div className="flex items-center space-x-3 mb-2">
-                          <h5 className="font-semibold text-gray-800">{task.title}</h5>
-                          <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(task.status)}`}>
-                            {task.status}
-                          </span>
-                          <span className={`px-2 py-1 text-xs rounded-full ${getPriorityColor(task.priority)}`}>
-                            {task.priority}
+                          <h4 className="text-lg font-semibold text-gray-800">{submission.projectTitle}</h4>
+                          <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(submission.status)}`}>
+                            {submission.status}
                           </span>
                         </div>
-                        <p className="text-gray-600 mb-2">{task.description}</p>
-                        <div className="text-sm text-gray-500">
-                          <p><strong>Assigned to:</strong> {task.internName}</p>
-                          <p><strong>Due Date:</strong> {task.dueDate}</p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
+                          <div>
+                            <p><strong>Intern:</strong> {submission.internName}</p>
+                            <p><strong>ID:</strong> {submission.internId}</p>
+                            <p><strong>Department:</strong> {submission.department}</p>
+                          </div>
+                          <div>
+                            <p><strong>Submitted:</strong> {submission.submissionDate}</p>
+                            {submission.grade && (
+                              <p><strong>Grade:</strong> {submission.grade}</p>
+                            )}
+                          </div>
                         </div>
+                        {submission.description && (
+                          <p className="text-gray-600 mt-2">{submission.description}</p>
+                        )}
+                        {submission.feedback && (
+                          <div className="mt-3 p-3 bg-blue-50 rounded-md">
+                            <p className="text-sm text-blue-800">
+                              <strong>Feedback:</strong> {submission.feedback}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <button
+                          onClick={() => handleViewProject(submission)}
+                          className="flex items-center space-x-1 px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200"
+                        >
+                          <Eye className="h-4 w-4" />
+                          <span>View Project</span>
+                        </button>
+                        {submission.status === 'Submitted' && (
+                          <>
+                            <button
+                              onClick={() => handleProjectStatusUpdate(submission.id, 'Rejected', 'Project needs improvement. Please revise and resubmit.')}
+                              className="flex items-center space-x-1 px-3 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 transition-colors duration-200"
+                            >
+                              <AlertCircle className="h-4 w-4" />
+                              <span>Reject</span>
+                            </button>
+                            <button
+                              onClick={() => handleProjectStatusUpdate(submission.id, 'Approved', 'Excellent work! Well-structured and comprehensive analysis.', 'A+')}
+                              className="flex items-center space-x-1 px-3 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors duration-200"
+                            >
+                              <CheckCircle className="h-4 w-4" />
+                              <span>Approve</span>
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>
                 ))}
               </div>
+
+              {filteredSubmissions.length === 0 && (
+                <div className="text-center py-8">
+                  <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                  <p className="text-gray-600">No project submissions found.</p>
+                </div>
+              )}
             </div>
 
             {/* Task Assignment Form Modal */}
@@ -446,7 +896,7 @@ const MentorDashboard: React.FC<MentorDashboardProps> = ({ user, activeTab }) =>
                             required
                           >
                             <option value="">Select Intern</option>
-                            {myInterns.filter(intern => intern.status === 'Active').map(intern => (
+                            {myInterns.map(intern => (
                               <option key={intern.id} value={intern.internId}>{intern.name}</option>
                             ))}
                           </select>
@@ -530,94 +980,6 @@ const MentorDashboard: React.FC<MentorDashboardProps> = ({ user, activeTab }) =>
               </div>
             )}
 
-            {/* Feedback Form Modal */}
-            {showFeedbackForm && (
-              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-                <div className="bg-white rounded-lg max-w-2xl w-full">
-                  <div className="p-6">
-                    <h3 className="text-xl font-bold text-gray-800 mb-4">Provide Feedback</h3>
-                    <form onSubmit={handleFeedbackSubmit} className="space-y-4">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Select Intern <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          value={feedbackForm.internId}
-                          onChange={(e) => setFeedbackForm(prev => ({ ...prev, internId: e.target.value }))}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          required
-                        >
-                          <option value="">Select Intern</option>
-                          {myInterns.filter(intern => intern.status === 'Active').map(intern => (
-                            <option key={intern.id} value={intern.internId}>{intern.name}</option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <h5 className="text-sm font-medium text-gray-700 mb-4">Rating Scale (1-10)</h5>
-                        <div className="grid md:grid-cols-2 gap-4">
-                          {['communication', 'technical', 'teamwork', 'initiative'].map(skill => (
-                            <div key={skill}>
-                              <label className="block text-sm font-medium text-gray-700 mb-1 capitalize">
-                                {skill}
-                              </label>
-                              <div className="flex items-center space-x-2">
-                                <input
-                                  type="range"
-                                  min="1"
-                                  max="10"
-                                  value={feedbackForm[skill as keyof typeof feedbackForm] as number}
-                                  onChange={(e) => setFeedbackForm(prev => ({ 
-                                    ...prev, 
-                                    [skill]: parseInt(e.target.value) 
-                                  }))}
-                                  className="flex-1"
-                                />
-                                <span className="w-8 text-center text-sm font-medium text-gray-600">
-                                  {feedbackForm[skill as keyof typeof feedbackForm]}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Comments <span className="text-red-500">*</span>
-                        </label>
-                        <textarea
-                          value={feedbackForm.comments}
-                          onChange={(e) => setFeedbackForm(prev => ({ ...prev, comments: e.target.value }))}
-                          rows={3}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                          placeholder="Provide detailed feedback..."
-                          required
-                        />
-                      </div>
-
-                      <div className="flex justify-end space-x-3">
-                        <button
-                          type="button"
-                          onClick={() => setShowFeedbackForm(false)}
-                          className="px-4 py-2 bg-gray-600 text-white rounded-md hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-500 transition-colors duration-200"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="submit"
-                          className="px-6 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors duration-200"
-                        >
-                          Submit Feedback
-                        </button>
-                      </div>
-                    </form>
-                  </div>
-                </div>
-              </div>
-            )}
-
             {/* Meeting Form Modal */}
             {showMeetingForm && (
               <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
@@ -637,7 +999,7 @@ const MentorDashboard: React.FC<MentorDashboardProps> = ({ user, activeTab }) =>
                             required
                           >
                             <option value="">Select Intern</option>
-                            {myInterns.filter(intern => intern.status === 'Active').map(intern => (
+                            {myInterns.map(intern => (
                               <option key={intern.id} value={intern.internId}>{intern.name}</option>
                             ))}
                           </select>
@@ -732,177 +1094,187 @@ const MentorDashboard: React.FC<MentorDashboardProps> = ({ user, activeTab }) =>
                 </div>
               </div>
             )}
-          </div>
-        )}
 
-        {/* Project Submissions Tab */}
-        {currentTab === 'projects' && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-700">Project Submissions</h3>
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="Search submissions..."
-                />
-              </div>
-            </div>
-
-            <div className="space-y-4">
-              {filteredSubmissions.map(submission => (
-                <div key={submission.id} className="bg-gray-50 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-3 mb-2">
-                        <h4 className="text-lg font-semibold text-gray-800">{submission.projectTitle}</h4>
-                        <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(submission.status)}`}>
-                          {submission.status}
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
-                        <div>
-                          <p><strong>Intern:</strong> {submission.internName}</p>
-                          <p><strong>ID:</strong> {submission.internId}</p>
-                          <p><strong>Department:</strong> {submission.department}</p>
-                        </div>
-                        <div>
-                          <p><strong>Submitted:</strong> {submission.submissionDate}</p>
-                          {submission.grade && (
-                            <p><strong>Grade:</strong> {submission.grade}</p>
-                          )}
-                        </div>
-                      </div>
-                      {submission.description && (
-                        <p className="text-gray-600 mt-2">{submission.description}</p>
-                      )}
-                      {submission.feedback && (
-                        <div className="mt-3 p-3 bg-blue-50 rounded-md">
-                          <p className="text-sm text-blue-800">
-                            <strong>Feedback:</strong> {submission.feedback}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex items-center space-x-2">
+            {/* Project View Modal */}
+            {showProjectModal && selectedProject && (
+              <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+                <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+                  <div className="p-6">
+                    <div className="flex items-center justify-between mb-6">
+                      <h3 className="text-2xl font-bold text-gray-800">Project Details</h3>
                       <button
-                        onClick={() => handleViewProject(submission)}
-                        className="flex items-center space-x-1 px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200"
+                        onClick={() => setShowProjectModal(false)}
+                        className="text-gray-500 hover:text-gray-700"
                       >
-                        <Eye className="h-4 w-4" />
-                        <span>View Project</span>
+                        <AlertCircle className="h-6 w-6" />
                       </button>
-                      {submission.status === 'Submitted' && (
-                        <>
+                    </div>
+
+                    <div className="space-y-6">
+                      <div className="bg-blue-50 rounded-lg p-6">
+                        <h4 className="text-lg font-semibold text-blue-800 mb-4">Project Information</h4>
+                        <div className="grid md:grid-cols-2 gap-4 text-sm">
+                          <div>
+                            <p><strong>Title:</strong> {selectedProject.projectTitle}</p>
+                            <p><strong>Intern:</strong> {selectedProject.internName}</p>
+                            <p><strong>ID:</strong> {selectedProject.internId}</p>
+                          </div>
+                          <div>
+                            <p><strong>Department:</strong> {selectedProject.department}</p>
+                            <p><strong>Submitted:</strong> {selectedProject.submissionDate}</p>
+                            <p><strong>Status:</strong> {selectedProject.status}</p>
+                          </div>
+                        </div>
+                        {selectedProject.description && (
+                          <div className="mt-4">
+                            <p><strong>Description:</strong></p>
+                            <p className="text-gray-700 mt-1">{selectedProject.description}</p>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="bg-gray-50 rounded-lg p-6">
+                        <h4 className="text-lg font-semibold text-gray-800 mb-4">Project File</h4>
+                        <div className="flex items-center space-x-4">
+                          <FileText className="h-8 w-8 text-red-500" />
+                          <div>
+                            <p className="font-medium text-gray-800">Project Report</p>
+                            <p className="text-sm text-gray-600">{selectedProject.fileUrl}</p>
+                          </div>
+                          <div className="flex space-x-2">
+                            <button 
+                              onClick={() => handleViewProjectFile(selectedProject.fileUrl)}
+                              className="flex items-center space-x-1 px-3 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors duration-200"
+                            >
+                              <Eye className="h-4 w-4" />
+                              <span>View</span>
+                            </button>
+                            <button 
+                              onClick={() => handleDownloadProject(selectedProject.fileUrl, selectedProject.projectTitle)}
+                              className="flex items-center space-x-1 px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200"
+                            >
+                              <Download className="h-4 w-4" />
+                              <span>Download</span>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {selectedProject.status === 'Submitted' && (
+                        <div className="flex justify-end space-x-4 pt-4 border-t">
                           <button
-                            onClick={() => handleProjectStatusUpdate(submission.id, 'Rejected', 'Project needs improvement. Please revise and resubmit.')}
-                            className="flex items-center space-x-1 px-3 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 transition-colors duration-200"
+                            onClick={() => handleProjectStatusUpdate(selectedProject.id, 'Rejected', 'Project needs improvement. Please revise and resubmit.')}
+                            className="flex items-center space-x-2 px-6 py-3 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 transition-colors duration-200"
                           >
                             <AlertCircle className="h-4 w-4" />
-                            <span>Reject</span>
+                            <span>Reject Project</span>
                           </button>
                           <button
-                            onClick={() => handleProjectStatusUpdate(submission.id, 'Approved', 'Excellent work! Well-structured and comprehensive analysis.', 'A+')}
-                            className="flex items-center space-x-1 px-3 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors duration-200"
+                            onClick={() => handleProjectStatusUpdate(selectedProject.id, 'Approved', 'Excellent work! Well-structured and comprehensive analysis.', 'A+')}
+                            className="flex items-center space-x-2 px-6 py-3 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors duration-200"
                           >
                             <CheckCircle className="h-4 w-4" />
-                            <span>Approve</span>
+                            <span>Approve Project</span>
                           </button>
-                        </>
+                        </div>
                       )}
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
-
-            {filteredSubmissions.length === 0 && (
-              <div className="text-center py-8">
-                <FileText className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                <p className="text-gray-600">No project submissions found.</p>
               </div>
             )}
-          </div>
-        )}
 
-        {/* Project View Modal */}
-        {showProjectModal && selectedProject && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
-            <div className="bg-white rounded-lg max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-              <div className="p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <h3 className="text-2xl font-bold text-gray-800">Project Details</h3>
+            {/* NOC for Completion Section */}
+            <div className="space-y-6 mt-8">
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-semibold text-gray-700 flex items-center space-x-2">
+                  <Award className="h-5 w-5 text-purple-600" />
+                  <span>NOC for Completion</span>
+                </h3>
+              </div>
+
+              {/* New NOC Request Form */}
+              <div className="bg-purple-50 border border-purple-200 rounded-lg p-6">
+                <h4 className="text-md font-semibold text-purple-800 mb-4">Submit NOC Request for Completion Certificate</h4>
+                <div className="grid md:grid-cols-2 gap-4 items-end">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Select Intern <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={selectedIntern}
+                      onChange={(e) => setSelectedIntern(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      required
+                    >
+                      <option value="">Select Intern</option>
+                      {myInterns.map(intern => (
+                        <option key={intern.id} value={intern.internId}>{intern.name}</option>
+                      ))}
+                    </select>
+                  </div>
                   <button
-                    onClick={() => setShowProjectModal(false)}
-                    className="text-gray-500 hover:text-gray-700"
+                    onClick={handleNOCRequest}
+                    disabled={!selectedIntern}
+                    className="px-6 py-2 bg-purple-600 text-white rounded-md hover:bg-purple-700 focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center space-x-2"
                   >
-                    <AlertCircle className="h-6 w-6" />
+                    <Award className="h-4 w-4" />
+                    <span>Send NOC</span>
                   </button>
                 </div>
+                <p className="text-sm text-purple-700 mt-3">
+                  <strong>Note:</strong> This will notify the L&D department that the internship is completed and they can issue a completion certificate.
+                </p>
+              </div>
 
-                <div className="space-y-6">
-                  <div className="bg-blue-50 rounded-lg p-6">
-                    <h4 className="text-lg font-semibold text-blue-800 mb-4">Project Information</h4>
-                    <div className="grid md:grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <p><strong>Title:</strong> {selectedProject.projectTitle}</p>
-                        <p><strong>Intern:</strong> {selectedProject.internName}</p>
-                        <p><strong>ID:</strong> {selectedProject.internId}</p>
-                      </div>
-                      <div>
-                        <p><strong>Department:</strong> {selectedProject.department}</p>
-                        <p><strong>Submitted:</strong> {selectedProject.submissionDate}</p>
-                        <p><strong>Status:</strong> {selectedProject.status}</p>
+              {/* Existing NOC Requests */}
+              <div>
+                <h4 className="text-md font-semibold text-gray-700 mb-4">Previous NOC Requests</h4>
+                <div className="space-y-4">
+                  {nocRequests.map(request => (
+                    <div key={request.id} className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow duration-200">
+                      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div className="flex-1">
+                          <div className="flex items-center space-x-3 mb-2">
+                            <h5 className="font-semibold text-gray-800">{request.internName}</h5>
+                            <span className={`px-2 py-1 text-xs rounded-full ${getStatusColor(request.status)}`}>
+                              {request.status}
+                            </span>
+                            {request.certificateSent && (
+                              <span className="px-2 py-1 text-xs rounded-full bg-green-100 text-green-800">
+                                Certificate Sent
+                              </span>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
+                            <div>
+                              <p><strong>Intern ID:</strong> {request.internId}</p>
+                              <p><strong>Department:</strong> {request.department}</p>
+                              <p><strong>Project:</strong> {request.projectTitle}</p>
+                            </div>
+                            <div>
+                              <p><strong>Request Date:</strong> {request.requestDate}</p>
+                              <p><strong>Project Status:</strong> {request.projectStatus}</p>
+                              {request.rejectionReason && (
+                                <p><strong>Rejection Reason:</strong> {request.rejectionReason}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                    {selectedProject.description && (
-                      <div className="mt-4">
-                        <p><strong>Description:</strong></p>
-                        <p className="text-gray-700 mt-1">{selectedProject.description}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="bg-gray-50 rounded-lg p-6">
-                    <h4 className="text-lg font-semibold text-gray-800 mb-4">Project File</h4>
-                    <div className="flex items-center space-x-4">
-                      <FileText className="h-8 w-8 text-red-500" />
-                      <div>
-                        <p className="font-medium text-gray-800">Project Report</p>
-                        <p className="text-sm text-gray-600">{selectedProject.fileUrl}</p>
-                      </div>
-                      <button className="flex items-center space-x-1 px-3 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200">
-                        <Download className="h-4 w-4" />
-                        <span>Download</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  {selectedProject.status === 'Submitted' && (
-                    <div className="flex justify-end space-x-4 pt-4 border-t">
-                      <button
-                        onClick={() => handleProjectStatusUpdate(selectedProject.id, 'Rejected', 'Project needs improvement. Please revise and resubmit.')}
-                        className="flex items-center space-x-2 px-6 py-3 bg-red-600 text-white rounded-md hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 transition-colors duration-200"
-                      >
-                        <AlertCircle className="h-4 w-4" />
-                        <span>Reject Project</span>
-                      </button>
-                      <button
-                        onClick={() => handleProjectStatusUpdate(selectedProject.id, 'Approved', 'Excellent work! Well-structured and comprehensive analysis.', 'A+')}
-                        className="flex items-center space-x-2 px-6 py-3 bg-green-600 text-white rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors duration-200"
-                      >
-                        <CheckCircle className="h-4 w-4" />
-                        <span>Approve Project</span>
-                      </button>
-                    </div>
-                  )}
+                  ))}
                 </div>
+
+                {nocRequests.length === 0 && (
+                  <div className="text-center py-8">
+                    <Award className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                    <p className="text-gray-600">No NOC requests submitted yet.</p>
+                  </div>
+                )}
               </div>
             </div>
-          </div>
+          </>
         )}
       </div>
     </div>

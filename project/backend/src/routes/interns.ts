@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
-import { Intern, Application, Assignment, Mentor } from '../models';
+import mongoose from 'mongoose';
+import { Intern, Application, Assignment, Mentor, Feedback, Project, Task, Meeting } from '../models';
 import { authenticate, authorize, authorizeMentorAccess } from '../middleware/auth';
 import { validateBody, validateQuery } from '../middleware/validation';
 import { asyncHandler } from '../middleware/errorHandler';
@@ -113,24 +114,56 @@ router.get('/',
         .limit(limit)
         .sort({ createdAt: -1 })
         .populate({
-          path: 'assignments',
-          match: { isActive: true },
-          populate: {
-            path: 'mentor',
-            select: 'name empId department',
-          },
-        })
-        .populate({
           path: 'applications',
           options: { sort: { createdAt: -1 }, limit: 1 },
         }),
       Intern.countDocuments(where),
     ]);
 
+    // Fetch active assignments and populate mentor information for each intern
+    const internsWithMentors = await Promise.all(
+      interns.map(async (intern) => {
+        const assignment = await Assignment.findOne({
+          internId: intern._id,
+          isActive: true
+        }).populate({
+          path: 'mentor',
+          select: 'name empId department'
+        });
+
+        // If no assignment found, check MentorRequest for mentor information
+        let mentorInfo = assignment?.mentor || null;
+        if (!mentorInfo) {
+          const MentorRequest = require('../models/MentorRequest').MentorRequest;
+          const mentorRequest = await MentorRequest.findOne({
+            internId: intern.internId,
+            status: 'approved',
+            assignedMentorId: { $exists: true, $ne: null }
+          });
+          
+          if (mentorRequest && mentorRequest.assignedMentorId) {
+            // Create a mock mentor object with the information from MentorRequest
+            mentorInfo = {
+              name: mentorRequest.assignedMentorName || 'Unknown',
+              empId: mentorRequest.assignedMentorId,
+              department: mentorRequest.department
+            };
+          }
+        }
+
+        // Create a new object with mentor info
+        return {
+          ...intern.toObject(),
+          mentor: mentorInfo,
+          assignment: assignment
+        };
+      })
+    );
+
     res.json({
       success: true,
       data: {
-        interns,
+        interns: internsWithMentors,
         pagination: {
           page,
           limit,
@@ -243,7 +276,7 @@ router.put('/:id',
 
 /**
  * DELETE /api/interns/:id
- * Delete intern (soft delete by updating status)
+ * Hard delete intern and all related data
  */
 router.delete('/:id',
   authenticate,
@@ -251,23 +284,107 @@ router.delete('/:id',
   asyncHandler(async (req, res) => {
     const { id } = req.params;
 
-    // Soft delete by updating status
-    const intern = await Intern.findByIdAndUpdate(
-      id,
-      { status: 'REJECTED' },
-      { new: true }
-    );
-
+    // Get intern details for logging
+    const intern = await Intern.findById(id);
     if (!intern) {
       throw new ApiError('Intern not found', 404);
     }
 
-    logger.info(`Intern deleted: ${intern.name} (${intern.internId})`);
+    const internId = intern.internId;
+    const internName = intern.name;
 
-    res.json({
-      success: true,
-      message: 'Intern deleted successfully',
-    });
+    // Start a transaction to ensure all deletions happen together
+    const session = await mongoose.startSession();
+    session.startTransaction();
+
+    try {
+      // 1. Delete all tasks assigned to this intern
+      const tasksDeleted = await Task.deleteMany({ internId: internId }, { session });
+      logger.info(`Deleted ${tasksDeleted.deletedCount} tasks for intern ${internName}`);
+
+      // 2. Delete all meetings scheduled with this intern
+      const meetingsDeleted = await Meeting.deleteMany({ internId: internId }, { session });
+      logger.info(`Deleted ${meetingsDeleted.deletedCount} meetings for intern ${internName}`);
+
+      // 3. Delete all assignments for this intern (uses ObjectId)
+      const assignmentsDeleted = await Assignment.deleteMany({ internId: id }, { session });
+      logger.info(`Deleted ${assignmentsDeleted.deletedCount} assignments for intern ${internName}`);
+
+      // 4. Delete all applications for this intern (uses ObjectId)
+      const applicationsDeleted = await Application.deleteMany({ internId: id }, { session });
+      logger.info(`Deleted ${applicationsDeleted.deletedCount} applications for intern ${internName}`);
+
+      // 5. Delete all feedback given to this intern (uses ObjectId)
+      const feedbackDeleted = await Feedback.deleteMany({ internId: id }, { session });
+      logger.info(`Deleted ${feedbackDeleted.deletedCount} feedback records for intern ${internName}`);
+
+      // 6. Delete all projects submitted by this intern
+      const projectsDeleted = await Project.deleteMany({ internId: internId }, { session });
+      logger.info(`Deleted ${projectsDeleted.deletedCount} projects for intern ${internName}`);
+
+      // 7. Delete all mentor requests for this intern
+      const MentorRequest = require('../models/MentorRequest').MentorRequest;
+      const mentorRequestsDeleted = await MentorRequest.deleteMany({ internId: internId }, { session });
+      logger.info(`Deleted ${mentorRequestsDeleted.deletedCount} mentor requests for intern ${internName}`);
+
+      // 8. Delete all NOC requests for this intern
+      const NOCRequest = require('../models/NOCRequest').NOCRequest;
+      const nocRequestsDeleted = await NOCRequest.deleteMany({ internId: internId }, { session });
+      logger.info(`Deleted ${nocRequestsDeleted.deletedCount} NOC requests for intern ${internName}`);
+
+      // 9. Delete intern's user account if it exists
+      const User = require('../models/User').User;
+      const userDeleted = await User.deleteMany({ username: internId }, { session });
+      logger.info(`Deleted ${userDeleted.deletedCount} user accounts for intern ${internName}`);
+
+      // 10. Delete password reset tokens for this intern
+      const PasswordResetToken = require('../models/PasswordResetToken').PasswordResetToken;
+      const passwordTokensDeleted = await PasswordResetToken.deleteMany({ username: internId }, { session });
+      logger.info(`Deleted ${passwordTokensDeleted.deletedCount} password reset tokens for intern ${internName}`);
+
+      // 11. Update mentor currentInterns count if they had assignments
+      if (assignmentsDeleted.deletedCount > 0) {
+        const mentorIds = await Assignment.distinct('mentorId', { internId: id });
+        for (const mentorId of mentorIds) {
+          const currentAssignments = await Assignment.countDocuments({ mentorId, isActive: true });
+          await Mentor.findByIdAndUpdate(mentorId, { currentInterns: currentAssignments }, { session });
+        }
+        logger.info(`Updated mentor intern counts for ${mentorIds.length} mentors`);
+      }
+
+      // 13. Finally, delete the intern record
+      await Intern.findByIdAndDelete(id, { session });
+      logger.info(`Deleted intern: ${internName} (${internId})`);
+
+      // Commit the transaction
+      await session.commitTransaction();
+      logger.info(`Successfully completed hard deletion of intern ${internName} and all related data`);
+
+      res.json({
+        success: true,
+        message: `Intern ${internName} and all related data deleted successfully`,
+        deletedData: {
+          tasks: tasksDeleted.deletedCount,
+          meetings: meetingsDeleted.deletedCount,
+          assignments: assignmentsDeleted.deletedCount,
+          applications: applicationsDeleted.deletedCount,
+          feedback: feedbackDeleted.deletedCount,
+          projects: projectsDeleted.deletedCount,
+          mentorRequests: mentorRequestsDeleted.deletedCount,
+          nocRequests: nocRequestsDeleted.deletedCount,
+          users: userDeleted.deletedCount,
+          passwordTokens: passwordTokensDeleted.deletedCount
+        }
+      });
+
+    } catch (error) {
+      // Rollback the transaction on error
+      await session.abortTransaction();
+      logger.error(`Failed to delete intern ${internName}:`, error);
+      throw new ApiError('Failed to delete intern and related data', 500);
+    } finally {
+      session.endSession();
+    }
   })
 );
 

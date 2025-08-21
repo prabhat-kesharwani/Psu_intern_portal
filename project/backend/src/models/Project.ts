@@ -1,68 +1,80 @@
-import mongoose, { Schema, Document } from 'mongoose';
+import mongoose, { Document, Schema } from 'mongoose';
 
 export interface IProject extends Document {
-  _id: string;
-  internId: mongoose.Types.ObjectId;
-  mentorId: mongoose.Types.ObjectId;
-  title: string;
+  internId: string;
+  internName: string;
+  mentorId: string;
+  mentorName: string;
+  department: string;
+  projectTitle: string;
   description?: string;
+  submissionDate: Date;
+  status: 'Submitted' | 'Under Review' | 'Approved' | 'Rejected';
   fileUrl?: string;
-  status: 'SUBMITTED' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED';
   feedback?: string;
   grade?: string;
-  submittedAt: Date;
-  reviewedAt?: Date;
+  rejectionReason?: string;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 const ProjectSchema = new Schema<IProject>({
   internId: {
-    type: Schema.Types.ObjectId,
-    ref: 'Intern',
-    required: true,
-  },
-  mentorId: {
-    type: Schema.Types.ObjectId,
-    ref: 'Mentor',
-    required: true,
-  },
-  title: {
     type: String,
     required: true,
-    trim: true,
+    index: true
+  },
+  internName: {
+    type: String,
+    required: true
+  },
+  mentorId: {
+    type: String,
+    required: true
+  },
+  mentorName: {
+    type: String,
+    required: true
+  },
+  department: {
+    type: String,
+    required: true
+  },
+  projectTitle: {
+    type: String,
+    required: true
   },
   description: {
     type: String,
-    trim: true,
+    required: false
   },
-  fileUrl: {
-    type: String,
-    trim: true,
+  submissionDate: {
+    type: Date,
+    default: Date.now
   },
   status: {
     type: String,
-    enum: ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'REJECTED'],
-    default: 'SUBMITTED',
+    enum: ['Submitted', 'Under Review', 'Approved', 'Rejected'],
+    default: 'Submitted'
+  },
+  fileUrl: {
+    type: String
   },
   feedback: {
-    type: String,
-    trim: true,
+    type: String
   },
   grade: {
-    type: String,
-    trim: true,
+    type: String
   },
-  submittedAt: {
-    type: Date,
-    default: Date.now,
-  },
-  reviewedAt: {
-    type: Date,
-  },
+  rejectionReason: {
+    type: String
+  }
+}, {
+  timestamps: true
 });
 
-// Indexes for performance
+// Create indexes for better query performance
+ProjectSchema.index({ mentorId: 1, status: 1 });
 ProjectSchema.index({ internId: 1 });
-ProjectSchema.index({ mentorId: 1 });
-ProjectSchema.index({ status: 1 });
 
 export const Project = mongoose.model<IProject>('Project', ProjectSchema);

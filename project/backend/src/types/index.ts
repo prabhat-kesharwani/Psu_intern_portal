@@ -1,12 +1,12 @@
 import { z } from 'zod';
 import { Types } from 'mongoose';
 
-// Database Types (matching Prisma schema)
+// Database Types
 export interface User {
   _id: string;
   username: string;
   password: string;
-  role: 'ADMIN' | 'EMPLOYEE' | 'INTERN' | 'MENTOR';
+  role: 'ADMIN' | 'EMPLOYEE' | 'INTERN' | 'MENTOR' | 'HOD';
   empId?: string;
   name: string;
   email?: string;
@@ -189,7 +189,19 @@ export const CreateInternSchema = z.object({
 });
 
 export const CreateApplicationSchema = z.object({
-  internId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid intern ID'),
+  fullName: z.string().trim().min(1, 'Full name is required'),
+  email: z.string().email('Invalid email address'),
+  phone: z.string().trim().min(10, 'Phone number is required'),
+  collegeName: z.string().trim().min(1, 'College name is required'),
+  course: z.string().trim().min(1, 'Course is required'),
+  semester: z.string().trim().min(1, 'Semester is required'),
+  rollNumber: z.string().trim().min(1, 'Roll number is required'),
+  department: z.string().min(1, 'Department is required'),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid start date format (YYYY-MM-DD)').min(1, 'Start date is required'),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Invalid end date format (YYYY-MM-DD)').min(1, 'End date is required'),
+  address: z.string().trim().min(1, 'Address is required'),
+  referredBy: z.string().min(1, 'Referred by is required'),
+  referredByEmpId: z.string().min(1, 'Referrer employee ID is required'),
 });
 
 export const UpdateApplicationSchema = z.object({
@@ -214,15 +226,15 @@ export const CreateFeedbackSchema = z.object({
 });
 
 export const CreateTaskSchema = z.object({
-  internId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid intern ID'),
+  internId: z.string().min(1, 'Intern ID is required'),
   title: z.string().min(3, 'Title must be at least 3 characters'),
   description: z.string().min(10, 'Description must be at least 10 characters'),
   dueDate: z.string().transform((str) => new Date(str)),
-  priority: z.enum(['LOW', 'MEDIUM', 'HIGH']).default('MEDIUM'),
+  priority: z.enum(['Low', 'Medium', 'High']).default('Medium'),
 });
 
 export const CreateProjectSchema = z.object({
-  internId: z.string().regex(/^[0-9a-fA-F]{24}$/, 'Invalid intern ID'),
+  internId: z.string().min(1, 'Intern ID is required'),
   title: z.string().min(5, 'Title must be at least 5 characters'),
   description: z.string().min(20, 'Description must be at least 20 characters').optional(),
 });
@@ -258,16 +270,35 @@ export interface UploadedFile {
 export interface JwtPayload {
   userId: string;
   empId?: string;
+  internId?: string;
   role: string;
+  userType: 'user' | 'intern';
   iat?: number;
   exp?: number;
 }
 
-// Request Extensions
-export interface AuthenticatedRequest extends Request {
-  user?: Omit<User, 'password'>;
+// Authenticated Request User Type (for auth middleware)
+export interface AuthenticatedRequestUser {
+  _id: string;
+  empId?: string;
+  internId?: string;
+  role: 'ADMIN' | 'EMPLOYEE' | 'INTERN' | 'MENTOR' | 'HOD';
+  name: string;
+  email?: string;
+  department?: string;
+  userType?: 'user' | 'intern';
 }
 
+// Request Extensions
+declare global {
+  namespace Express {
+    interface Request {
+      user?: AuthenticatedRequestUser;
+    }
+  }
+}
+
+// Type inferences for Zod schemas
 export type CreateInternInput = z.infer<typeof CreateInternSchema>;
 export type CreateApplicationInput = z.infer<typeof CreateApplicationSchema>;
 export type UpdateApplicationInput = z.infer<typeof UpdateApplicationSchema>;

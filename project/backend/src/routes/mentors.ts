@@ -64,13 +64,10 @@ router.get('/',
           await Mentor.findByIdAndUpdate(mentor._id, { currentInterns });
         }
 
-        // Determine availability based on capacity
+        // Determine availability based on capacity (removed capacity restriction)
         let availability = mentor.availability;
-        if (currentInterns >= mentor.maxCapacity) {
-          availability = 'BUSY';
-        } else if (availability === 'BUSY' && currentInterns < mentor.maxCapacity) {
-          availability = 'AVAILABLE';
-        }
+        // Removed: if (currentInterns >= mentor.maxCapacity) { availability = 'BUSY'; }
+        // Removed: else if (availability === 'BUSY' && currentInterns < mentor.maxCapacity) { availability = 'AVAILABLE'; }
 
         return {
           ...mentor,
@@ -119,7 +116,7 @@ router.get('/available/:department',
         },
       });
 
-    // Filter mentors who have capacity
+    // Filter mentors who have capacity (removed capacity restriction)
     const availableMentors = [];
     
     for (const mentor of mentors) {
@@ -128,18 +125,17 @@ router.get('/available/:department',
         isActive: true,
       });
       
-      if (currentInterns < mentor.maxCapacity) {
-        availableMentors.push({
-          ...mentor.toObject(),
-          currentInterns,
-          internDurations: mentor.assignments?.map(assignment => ({
-            internName: assignment.intern.name,
-            internId: assignment.intern.internId,
-            startDate: assignment.intern.startDate.toISOString().split('T')[0],
-            endDate: assignment.intern.endDate.toISOString().split('T')[0],
-          })) || [],
-        });
-      }
+      // Removed capacity check: if (currentInterns < mentor.maxCapacity)
+      availableMentors.push({
+        ...mentor.toObject(),
+        currentInterns,
+        internDurations: mentor.assignments?.map(assignment => ({
+          internName: assignment.intern.name,
+          internId: assignment.intern.internId,
+          startDate: assignment.intern.startDate.toISOString().split('T')[0],
+          endDate: assignment.intern.endDate.toISOString().split('T')[0],
+        })) || [],
+      });
     }
 
     res.json({
@@ -269,21 +265,14 @@ router.post('/assign',
       throw new ApiError('Intern must be approved before mentor assignment', 400);
     }
 
-    // Check if mentor exists and has capacity
+    // Check if mentor exists and has capacity (removed capacity restriction)
     const mentor = await Mentor.findById(mentorId);
 
     if (!mentor) {
       throw new ApiError('Mentor not found', 404);
     }
 
-    const currentAssignments = await Assignment.countDocuments({
-      mentorId: mentor._id,
-      isActive: true,
-    });
-
-    if (currentAssignments >= mentor.maxCapacity) {
-      throw new ApiError('Mentor has reached maximum capacity', 400);
-    }
+    // Removed capacity check: if (currentAssignments >= mentor.maxCapacity) { throw new ApiError('Mentor has reached maximum capacity', 400); }
 
     // Check if assignment already exists
     const existingAssignment = await Assignment.findOne({
@@ -311,7 +300,11 @@ router.post('/assign',
     // Update intern status to active
     await Intern.findByIdAndUpdate(internId, { status: 'ACTIVE' });
 
-    // Update mentor's current intern count
+    // Update mentor's current intern count (removed capacity restriction)
+    const currentAssignments = await Assignment.countDocuments({
+      mentorId: mentor._id,
+      isActive: true,
+    });
     await Mentor.findByIdAndUpdate(mentorId, {
       currentInterns: currentAssignments + 1,
     });
@@ -385,6 +378,84 @@ router.get('/:id/interns',
     res.json({
       success: true,
       data: interns,
+    });
+  })
+);
+
+/**
+ * GET /api/mentors/:id
+ * Get mentor by ID (supports both ObjectId and empId)
+ */
+router.get('/:id',
+  authenticate,
+  asyncHandler(async (req, res) => {
+    const { id } = req.params;
+    
+    // DEBUG: Log that we're in the NEW route
+    console.log('🔍 DEBUG: NEW MENTOR ROUTE EXECUTED!');
+    console.log('🔍 DEBUG: Looking for mentor with ID:', id);
+    console.log('🔍 DEBUG: This should show the updated route code');
+
+    // Check if the ID looks like a MongoDB ObjectId (24 hex characters)
+    const isObjectId = /^[0-9a-fA-F]{24}$/.test(id);
+    
+    let mentor = null;
+    
+    if (isObjectId) {
+      console.log('🔍 DEBUG: ID looks like ObjectId, trying findById');
+      // Try to find mentor by ObjectId
+      mentor = await Mentor.findById(id);
+    }
+    
+    if (!mentor) {
+      console.log('🔍 DEBUG: Not found by ObjectId, trying empId lookup');
+      // If not found by ObjectId or ID is not ObjectId format, try to find by empId
+      mentor = await Mentor.findOne({ empId: id });
+    }
+
+    if (!mentor) {
+      console.log('🔍 DEBUG: Mentor not found by either method');
+      throw new ApiError('Mentor not found', 404);
+    }
+
+    console.log('🔍 DEBUG: Mentor found:', mentor.name, mentor.empId);
+
+    await mentor.populate({
+      path: 'assignments',
+      match: { isActive: true },
+      populate: {
+        path: 'intern',
+        select: 'name internId startDate endDate',
+      },
+    });
+
+    // Calculate current intern count
+    const currentInterns = await Assignment.countDocuments({
+      mentorId: mentor._id,
+      isActive: true,
+    });
+
+    // Determine availability based on capacity (removed capacity restriction)
+    let availability = mentor.availability;
+    // Removed: if (currentInterns >= mentor.maxCapacity) { availability = 'BUSY'; }
+    // Removed: else if (availability === 'BUSY' && currentInterns < mentor.maxCapacity) { availability = 'AVAILABLE'; }
+
+    const mentorWithUpdatedInfo = {
+      ...mentor.toObject(),
+      currentInterns,
+      availability,
+      internDurations: mentor.assignments?.map(assignment => ({
+        internName: assignment.intern.name,
+        internId: assignment.intern.internId,
+        startDate: assignment.intern.startDate.toISOString().split('T')[0],
+        endDate: assignment.intern.endDate.toISOString().split('T')[0],
+      })) || [],
+    };
+
+    console.log('🔍 DEBUG: Returning mentor data successfully');
+    res.json({
+      success: true,
+      data: mentorWithUpdatedInfo,
     });
   })
 );

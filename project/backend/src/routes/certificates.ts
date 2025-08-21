@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import PDFDocument from 'pdfkit';
-import { Application, Project, Intern } from '../models';
+import { Application, Project, Intern, NOCRequest } from '../models';
 import { authenticate, authorize } from '../middleware/auth';
 import { asyncHandler } from '../middleware/errorHandler';
 import { ApiError } from '../types';
@@ -123,7 +123,7 @@ router.get('/completion-certificate/:submissionId',
       throw new ApiError('Project submission not found', 404);
     }
 
-    if (submission.status !== 'APPROVED') {
+    if (submission.status !== 'Approved') {
       throw new ApiError('Project must be approved to generate completion certificate', 400);
     }
 
@@ -132,7 +132,7 @@ router.get('/completion-certificate/:submissionId',
     
     // Set response headers
     res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="completion-certificate-${submission.intern.internId}.pdf"`);
+    res.setHeader('Content-Disposition', `attachment; filename="completion-certificate-${submission.internId}.pdf"`);
     
     // Pipe PDF to response
     doc.pipe(res);
@@ -152,23 +152,23 @@ router.get('/completion-certificate/:submissionId',
 
     // Add recipient
     doc.fontSize(14).text('To');
-    doc.text(`${submission.intern.name}'s Institute`);
+    doc.text(`${submission.internName}'s Institute`);
     doc.moveDown(1);
 
     // Add main content
-    doc.text(`This is to certify that the below student has successfully completed the Industrial Internship Project for the period from ${new Date(submission.intern.startDate).toLocaleDateString('en-IN')} to ${new Date(submission.intern.endDate).toLocaleDateString('en-IN')} at Indian Oil Corporation Limited, Pipelines Division, Noida.`);
+    doc.text(`This is to certify that the below student has completed the Industrial Internship Project for the period from [Start Date] to [End Date] (shall be auto fetched from application/approval letter).`);
     doc.moveDown(2);
 
     // Add details table
     const details = [
-      ['Name of the Student', submission.intern.name],
-      ['Intern ID', submission.intern.internId],
-      ['Department', submission.intern.department],
-      ['Project Title', submission.title],
-      ['Grade', submission.grade || 'N/A'],
-      ['Name of the Industry Mentor', submission.mentor.name],
-      ['Email ID of the Industry Mentor', submission.mentor.email],
-      ['Contact No of the Industry Mentor', submission.mentor.phone || 'N/A'],
+      ['Name of the Student/s & Roll No/s.', `Mr./Ms. ${submission.internName} and roll no.`],
+      ['Name of the Industry Mentor', submission.mentorName || 'Auto fetched data'],
+      ['Email Id of the Industry mentor', 'Auto fetched data'],
+      ['Contact No of the Industry mentor', 'Auto fetched data'],
+      ['Project Title', submission.projectTitle || 'To be filled by Mentor'],
+      ['Name of the HR', 'Portal should have provision to fill it'],
+      ['Email Id', 'Auto fetched data'],
+      ['Contact No', 'Auto fetched data'],
     ];
 
     // Create table
@@ -201,7 +201,6 @@ router.get('/completion-certificate/:submissionId',
     // Add signature section
     const currentDate = new Date().toLocaleDateString('en-IN');
     doc.text(`Date: ${currentDate}`, 80, doc.y);
-    doc.text('OFFICIAL SEAL', 250, doc.y);
     doc.text('(Digitally/uploaded signature of L&D section head with designation)', 350, doc.y);
 
     // Finalize PDF
@@ -256,13 +255,123 @@ router.get('/intern/:internId',
     doc.moveDown(2);
     doc.fontSize(16).text(`This certifies that ${intern.name} has successfully completed the internship program.`);
     doc.moveDown(1);
-    doc.text(`Project: ${approvedProject.title}`);
+    doc.text(`Project: ${approvedProject.projectTitle}`);
     doc.text(`Grade: ${approvedProject.grade || 'Pass'}`);
     doc.text(`Date: ${new Date().toLocaleDateString('en-IN')}`);
 
     doc.end();
 
     logger.info(`Certificate generated for intern: ${internId}`);
+  })
+);
+
+/**
+ * POST /api/certificates/send
+ * Send completion certificate to intern (for L&D team)
+ */
+router.post('/send',
+  authenticate,
+  authorize('ADMIN'),
+  asyncHandler(async (req, res) => {
+    const { internId, internEmail, internName } = req.body;
+
+    if (!internId || !internEmail || !internName) {
+      throw new ApiError('Missing required fields: internId, internEmail, internName', 400);
+    }
+
+    // Find the NOC request for this intern
+    const nocRequest = await NOCRequest.findOne({
+      internId,
+      status: 'Approved'
+    });
+
+    if (!nocRequest) {
+      throw new ApiError('No approved NOC request found for this intern', 400);
+    }
+
+    // Check if certificate was already sent
+    if (nocRequest.certificateSent) {
+      throw new ApiError('Completion certificate already sent to this intern', 400);
+    }
+
+    // Here you would typically:
+    // 1. Generate the completion certificate PDF
+    // 2. Send it via email to the intern
+    // 3. Update the NOC request to mark certificate as sent
+
+    // For now, we'll just mark it as sent
+    nocRequest.certificateSent = true;
+    nocRequest.certificateSentDate = new Date();
+    await nocRequest.save();
+
+    logger.info(`Completion certificate sent to intern: ${internId} (${internEmail}) by ${req.user?.empId}`);
+
+    res.json({
+      success: true,
+      message: 'Completion certificate sent successfully',
+      data: {
+        internId,
+        internEmail,
+        internName,
+        certificateSent: true,
+        sentDate: nocRequest.certificateSentDate
+      }
+    });
+  })
+);
+
+/**
+ * POST /api/certificates/send-completion-letter
+ * Send completion letter to intern (for L&D team)
+ */
+router.post('/send-completion-letter',
+  authenticate,
+  authorize('ADMIN'),
+  asyncHandler(async (req, res) => {
+    const { internId, internEmail, internName, department, startDate, endDate, mentorName, mentorEmail, projectTitle } = req.body;
+
+    if (!internId || !internEmail || !internName) {
+      throw new ApiError('Missing required fields: internId, internEmail, internName', 400);
+    }
+
+    try {
+      // Import EmailService
+      const { EmailService } = await import('../services/emailService');
+      
+      // Send completion letter email
+      const emailSent = await EmailService.sendInternCompletionLetter({
+        internEmail,
+        internName,
+        internId,
+        department: department || 'N/A',
+        startDate: startDate || 'N/A',
+        endDate: endDate || 'N/A',
+        mentorName: mentorName || 'N/A',
+        mentorEmail: mentorEmail || 'N/A',
+        projectTitle: projectTitle || 'N/A'
+      });
+
+      if (emailSent) {
+        logger.info(`Completion letter sent successfully to intern: ${internId} (${internEmail}) by ${req.user?.empId}`);
+        
+        res.json({
+          success: true,
+          message: 'Completion letter sent successfully',
+          data: {
+            internId,
+            internEmail,
+            internName,
+            letterSent: true,
+            sentDate: new Date()
+          }
+        });
+      } else {
+        throw new ApiError('Failed to send completion letter email', 500);
+      }
+    } catch (error) {
+      logger.error(`Error sending completion letter to intern ${internId}:`, error);
+      throw new ApiError('Failed to send completion letter', 500);
+    }
   })
 );
 

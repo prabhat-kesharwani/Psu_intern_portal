@@ -11,6 +11,8 @@ export interface IFeedback extends Document {
   initiative: number;
   comments: string;
   createdAt: Date;
+  intern?: any; // Virtual field for intern
+  mentor?: any; // Virtual field for mentor
 }
 
 const FeedbackSchema = new Schema<IFeedback>({
@@ -61,10 +63,30 @@ const FeedbackSchema = new Schema<IFeedback>({
   },
 }, {
   timestamps: { createdAt: true, updatedAt: false },
+  toObject: { virtuals: true },
+  toJSON: { virtuals: true },
 });
+
+// Virtual for intern relationship
+FeedbackSchema.virtual('intern', {
+  ref: 'Intern',
+  localField: 'internId',
+  foreignField: '_id',
+  justOne: true,
+});
+
+// Virtual for mentor relationship
+FeedbackSchema.virtual('mentor', {
+  ref: 'Mentor',
+  localField: 'mentorId',
+  foreignField: '_id',
+  justOne: true,
+});
+
+
 
 // Indexes for performance
 FeedbackSchema.index({ internId: 1 });
 FeedbackSchema.index({ mentorId: 1 });
 
-export const Feedback = mongoose.model<IFeedback>('Feedback', FeedbackSchema);
+export const Feedback = mongoose.model<IFeedback>('Feedback', FeedbackSchema, 'feedback');

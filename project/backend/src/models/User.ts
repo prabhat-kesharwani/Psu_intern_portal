@@ -5,7 +5,7 @@ export interface IUser extends Document {
   _id: string;
   username: string;
   password: string;
-  role: 'ADMIN' | 'EMPLOYEE' | 'INTERN' | 'MENTOR';
+  role: 'ADMIN' | 'EMPLOYEE' | 'INTERN' | 'MENTOR' | 'HOD';
   empId?: string;
   name: string;
   email?: string;
@@ -30,7 +30,7 @@ const UserSchema = new Schema<IUser>({
   },
   role: {
     type: String,
-    enum: ['ADMIN', 'EMPLOYEE', 'INTERN', 'MENTOR'],
+    enum: ['ADMIN', 'EMPLOYEE', 'INTERN', 'MENTOR', 'HOD'],
     required: true,
   },
   empId: {
@@ -65,8 +65,6 @@ const UserSchema = new Schema<IUser>({
   timestamps: true,
 });
 
-
-
 // Hash password before saving
 UserSchema.pre('save', async function(next) {
   if (!this.isModified('password')) return next();
@@ -85,11 +83,15 @@ UserSchema.methods.comparePassword = async function(candidatePassword: string): 
   return bcrypt.compare(candidatePassword, this.password);
 };
 
-// Remove password from JSON output
+// Remove password from JSON output and log user object for debugging
 UserSchema.methods.toJSON = function() {
   const userObject = this.toObject();
   delete userObject.password;
+
+  // Log user object just before sending it as JSON
+  console.log('User toJSON output:', userObject);
+
   return userObject;
 };
 
-export const User = mongoose.model<IUser>('User', UserSchema);
+export const User = mongoose.model<IUser>('User', UserSchema, 'users');

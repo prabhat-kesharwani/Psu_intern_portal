@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Upload, FileText, Download, CheckCircle, Clock, AlertCircle, Search } from 'lucide-react';
+import { projectsAPI } from '../utils/api';
 
 interface ProjectSubmission {
   id: string;
@@ -33,41 +34,54 @@ const ProjectSubmission: React.FC<ProjectSubmissionProps> = ({ user }) => {
     file: null as File | null,
   });
   const [searchTerm, setSearchTerm] = useState('');
+  const [submissions, setSubmissions] = useState<ProjectSubmission[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const submissions: ProjectSubmission[] = [
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      internName: 'Rahul Sharma',
-      department: 'Engineering',
-      projectTitle: 'Pipeline Safety Analysis System',
-      submissionDate: '2025-01-18',
-      status: 'Approved',
-      fileUrl: '/reports/pipeline-safety-analysis.pdf',
-      feedback: 'Excellent work on safety protocols analysis. Well-structured report with practical recommendations.',
-      grade: 'A+',
-    },
-    {
-      id: '2',
-      internId: 'IOCL-123457',
-      internName: 'Priya Patel',
-      department: 'Information Technology',
-      projectTitle: 'Database Optimization for Inventory Management',
-      submissionDate: '2025-01-19',
-      status: 'Under Review',
-      fileUrl: '/reports/database-optimization.pdf',
-    },
-    {
-      id: '3',
-      internId: 'IOCL-123458',
-      internName: 'Amit Singh',
-      department: 'Human Resources',
-      projectTitle: 'Employee Satisfaction Survey Analysis',
-      submissionDate: '2025-01-20',
-      status: 'Submitted',
-      fileUrl: '/reports/employee-satisfaction.pdf',
-    },
-  ];
+  const mapStatus = (status?: string): ProjectSubmission['status'] => {
+    switch (status) {
+      case 'SUBMITTED': return 'Submitted';
+      case 'UNDER_REVIEW': return 'Under Review';
+      case 'APPROVED': return 'Approved';
+      case 'REJECTED': return 'Rejected';
+      default: return 'Submitted';
+    }
+  };
+
+  const fetchSubmissions = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const resp = await projectsAPI.getProjects(user?.role === 'intern' ? {} : {});
+      if (resp.success && resp.data) {
+        const list: any[] = Array.isArray(resp.data) ? resp.data : (resp.data as any).projects || [];
+        const transformed: ProjectSubmission[] = list.map((p: any) => ({
+          id: p._id,
+          internId: p.intern?.internId || 'N/A',
+          internName: p.intern?.name || 'Unknown',
+          department: p.intern?.department || '',
+          projectTitle: p.title,
+          description: p.description,
+          submissionDate: p.submittedAt ? new Date(p.submittedAt).toISOString().split('T')[0] : '',
+          status: mapStatus(p.status),
+          fileUrl: p.fileUrl,
+          feedback: p.feedback,
+          grade: p.grade,
+        }));
+        setSubmissions(transformed);
+      } else {
+        setError('Failed to load submissions');
+      }
+    } catch (e: any) {
+      setError(e.message || 'Failed to load submissions');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchSubmissions();
+  }, [user?.role]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -81,19 +95,38 @@ const ProjectSubmission: React.FC<ProjectSubmissionProps> = ({ user }) => {
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submissionForm.internId && submissionForm.projectTitle && submissionForm.file) {
-      alert('Project report submitted successfully!');
-      setSubmissionForm({
-        internId: '',
-        projectTitle: '',
-        description: '',
-        file: null,
-      });
-      // Reset file input
-      const fileInput = document.getElementById('project-file') as HTMLInputElement;
-      if (fileInput) fileInput.value = '';
+    if (submissionForm.projectTitle && (user?.role === 'intern' || submissionForm.internId)) {
+      try {
+        // Create FormData for file upload
+        const formData = new FormData();
+        formData.append('projectTitle', submissionForm.projectTitle);
+        formData.append('description', submissionForm.description);
+        
+        // Add file if selected
+        if (submissionForm.file) {
+          formData.append('file', submissionForm.file);
+        }
+        
+        const resp = await projectsAPI.submitProject({
+          internId: user?.role === 'intern' ? user.empId : submissionForm.internId!,
+          title: submissionForm.projectTitle,
+          description: submissionForm.description,
+          file: submissionForm.file
+        });
+        if (resp.success) {
+          alert('Project submitted successfully');
+          setSubmissionForm({ internId: '', projectTitle: '', description: '', file: null });
+          const fileInput = document.getElementById('project-file') as HTMLInputElement;
+          if (fileInput) fileInput.value = '';
+          fetchSubmissions();
+        } else {
+          alert('Failed to submit project');
+        }
+      } catch (err: any) {
+        alert(err.message || 'Failed to submit project');
+      }
     }
   };
 
@@ -412,9 +445,7 @@ const ProjectSubmission: React.FC<ProjectSubmissionProps> = ({ user }) => {
               </div>
               <div class="signature-box">
                 <div class="signature-line"></div>
-                <div style="font-size: 14px; font-weight: bold;">
-                  (Digitally/uploaded signature of<br>L&D section head with designation)
-                </div>
+
               </div>
             </div>
           </div>
@@ -627,8 +658,21 @@ const ProjectSubmission: React.FC<ProjectSubmissionProps> = ({ user }) => {
               </div>
             </div>
 
-            <div className="space-y-4">
-              {filteredSubmissions.map(submission => (
+            {loading && (
+              <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                <p className="text-gray-600">Loading project submissions...</p>
+              </div>
+            )}
+            {error && (
+              <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-lg">
+                <p className="text-red-700">{error}</p>
+                <button onClick={fetchSubmissions} className="mt-2 px-4 py-2 bg-red-600 text-white rounded-md">Retry</button>
+              </div>
+            )}
+            {!loading && !error && (
+              <div className="space-y-4">
+                {filteredSubmissions.map(submission => (
                 <div key={submission.id} className="bg-gray-50 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="flex-1">
@@ -679,8 +723,9 @@ const ProjectSubmission: React.FC<ProjectSubmissionProps> = ({ user }) => {
                     </div>
                   </div>
                 </div>
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
             {filteredSubmissions.length === 0 && (
               <div className="text-center py-8">

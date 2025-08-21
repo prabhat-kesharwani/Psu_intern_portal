@@ -7,20 +7,28 @@ import { logger } from '../config/logger';
  * Middleware to validate request body using Zod schema
  */
 export const validateBody = (schema: ZodSchema) => {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void | Response => {
     try {
+      logger.debug('Request body before validation:', req.body);
       const validatedData = schema.parse(req.body);
       req.body = validatedData;
+      logger.debug('Request body after validation:', req.body);
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const errorMessages = error.errors.map(err => ({
-          field: err.path.join('.'),
-          message: err.message,
-        }));
+        const errorMessages: Record<string, string> = {};
+        error.errors.forEach((err) => {
+          const field = err.path.join('.');
+          errorMessages[field] = err.message;
+        });
         
         logger.warn('Validation error:', errorMessages);
-        return next(new ApiError('Validation failed', 400));
+        
+        return res.status(400).json({
+          success: false,
+          message: 'Validation failed',
+          errors: errorMessages
+        });
       }
       next(error);
     }
@@ -31,20 +39,26 @@ export const validateBody = (schema: ZodSchema) => {
  * Middleware to validate request query parameters
  */
 export const validateQuery = (schema: ZodSchema) => {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void | Response => {
     try {
       const validatedData = schema.parse(req.query);
       req.query = validatedData;
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const errorMessages = error.errors.map(err => ({
-          field: err.path.join('.'),
-          message: err.message,
-        }));
+        const errorMessages: Record<string, string> = {};
+        error.errors.forEach(err => {
+          const field = err.path.join('.');
+          errorMessages[field] = err.message;
+        });
         
         logger.warn('Query validation error:', errorMessages);
-        return next(new ApiError('Invalid query parameters', 400));
+        
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid query parameters',
+          errors: errorMessages
+        });
       }
       next(error);
     }
@@ -55,20 +69,26 @@ export const validateQuery = (schema: ZodSchema) => {
  * Middleware to validate request parameters
  */
 export const validateParams = (schema: ZodSchema) => {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void | Response => {
     try {
       const validatedData = schema.parse(req.params);
       req.params = validatedData;
       next();
     } catch (error) {
       if (error instanceof ZodError) {
-        const errorMessages = error.errors.map(err => ({
-          field: err.path.join('.'),
-          message: err.message,
-        }));
+        const errorMessages: Record<string, string> = {};
+        error.errors.forEach(err => {
+          const field = err.path.join('.');
+          errorMessages[field] = err.message;
+        });
         
         logger.warn('Params validation error:', errorMessages);
-        return next(new ApiError('Invalid parameters', 400));
+        
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid parameters',
+          errors: errorMessages
+        });
       }
       next(error);
     }
@@ -83,11 +103,15 @@ export const validateFile = (options: {
   maxSize?: number;
   allowedTypes?: string[];
 }) => {
-  return (req: Request, res: Response, next: NextFunction): void => {
+  return (req: Request, res: Response, next: NextFunction): void | Response => {
     const { required = false, maxSize = 5 * 1024 * 1024, allowedTypes = [] } = options;
     
     if (required && !req.file) {
-      return next(new ApiError('File is required', 400));
+      return res.status(400).json({
+        success: false,
+        message: 'File is required',
+        errors: { file: 'File is required' }
+      });
     }
     
     if (!req.file) {
@@ -96,12 +120,20 @@ export const validateFile = (options: {
     
     // Check file size
     if (req.file.size > maxSize) {
-      return next(new ApiError(`File size must be less than ${maxSize / (1024 * 1024)}MB`, 400));
+      return res.status(400).json({
+        success: false,
+        message: `File size must be less than ${maxSize / (1024 * 1024)}MB`,
+        errors: { file: `File size must be less than ${maxSize / (1024 * 1024)}MB` }
+      });
     }
     
     // Check file type
     if (allowedTypes.length > 0 && !allowedTypes.includes(req.file.mimetype)) {
-      return next(new ApiError(`File type must be one of: ${allowedTypes.join(', ')}`, 400));
+      return res.status(400).json({
+        success: false,
+        message: `File type must be one of: ${allowedTypes.join(', ')}`,
+        errors: { file: `File type must be one of: ${allowedTypes.join(', ')}` }
+      });
     }
     
     next();

@@ -8,6 +8,8 @@ export interface IApplication extends Document {
   reviewNotes?: string;
   createdAt: Date;
   updatedAt: Date;
+  intern?: any; // Virtual field for intern
+  reviewer?: any; // Virtual field for reviewer
 }
 
 const ApplicationSchema = new Schema<IApplication>({
@@ -31,11 +33,31 @@ const ApplicationSchema = new Schema<IApplication>({
   },
 }, {
   timestamps: true,
+  toObject: { virtuals: true },
+  toJSON: { virtuals: true },
 });
+
+// Virtual for intern relationship
+ApplicationSchema.virtual('intern', {
+  ref: 'Intern',
+  localField: 'internId',
+  foreignField: '_id',
+  justOne: true,
+});
+
+// Virtual for reviewer relationship
+ApplicationSchema.virtual('reviewer', {
+  ref: 'User',
+  localField: 'reviewedBy',
+  foreignField: '_id',
+  justOne: true,
+});
+
+
 
 // Indexes for performance
 ApplicationSchema.index({ internId: 1 });
 ApplicationSchema.index({ status: 1 });
 ApplicationSchema.index({ reviewedBy: 1 });
 
-export const Application = mongoose.model<IApplication>('Application', ApplicationSchema);
+export const Application = mongoose.model<IApplication>('Application', ApplicationSchema, 'applications');

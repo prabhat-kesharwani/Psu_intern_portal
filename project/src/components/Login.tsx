@@ -1,81 +1,114 @@
-import React, { useState } from 'react';
-import { Building2, User, Lock, AlertCircle, Eye, EyeOff, ArrowLeft } from 'lucide-react';
-import { authAPI } from '../utils/api'; // Import authAPI from api.ts
+import React, { useState, useEffect } from 'react';
+import { Building2, User, Lock, AlertCircle, Eye, EyeOff, ArrowLeft, HelpCircle } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
+import ForgotPassword from './ForgotPassword';
+import ResetPassword from './ResetPassword';
+
+const roleMap = {
+  admin: 'ADMIN',
+  employee: 'EMPLOYEE',
+  intern: 'INTERN',
+  mentor: 'MENTOR',
+  hod: 'HOD',
+  ld_team: 'ADMIN',
+};
+
+interface User {
+  empId: string;
+  role: 'employee' | 'ld_team' | 'intern' | 'mentor' | 'hod';
+  name: string;
+  department: string;
+}
 
 interface LoginProps {
-  onLogin: (user: { empId: string; role: 'employee' | 'ld_team' | 'intern'; name: string }) => void;
+  onLogin: (userData: User) => void;
   onBack?: () => void;
 }
 
 const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
-  const [selectedRole, setSelectedRole] = useState<'intern' | 'employee' | 'admin' | 'mentor'>('employee');
+  const { login, isLoading, error: authError } = useAuth();
+  const [selectedRole, setSelectedRole] = useState<'admin' | 'employee' | 'intern' | 'mentor' | 'hod'>('employee');
   const [credentials, setCredentials] = useState({
-    empId: '',
+    username: '',
     password: '',
   });
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+  const [localError, setLocalError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [showResetPassword, setShowResetPassword] = useState(false);
+  const [resetToken, setResetToken] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setIsLoading(true);
-
-    try {
-      // Map frontend role to backend role
-      const roleMap: { [key: string]: 'ADMIN' | 'EMPLOYEE' | 'INTERN' | 'MENTOR' } = {
-        admin: 'ADMIN',
-        employee: 'EMPLOYEE',
-        intern: 'INTERN',
-        mentor: 'MENTOR',
-      };
-
-      // Call backend login endpoint
-      const response = await authAPI.login({
-        username: credentials.empId, // Use empId as username per User schema
-        password: credentials.password,
-      });
-
-      if (response.success && response.data) {
-        const { user } = response.data;
-        // Verify role matches selected role
-        if (user.role !== roleMap[selectedRole]) {
-          throw new Error(`Please select the correct role: ${user.role}`);
-        }
-
-        // Call onLogin with mapped role
-        onLogin({
-          empId: user.empId || user.username, // Use empId or username as fallback
-          role: user.role === 'ADMIN' ? 'ld_team' : user.role.toLowerCase() as 'employee' | 'ld_team' | 'intern',
-          name: user.name,
-        });
-      } else {
-        throw new Error(response.error || 'Login failed');
-      }
-    } catch (err: any) {
-      setError(
-        err.message ||
-        `Invalid ${selectedRole === 'admin' ? 'Admin' : selectedRole === 'mentor' ? 'Mentor' : selectedRole === 'intern' ? 'Intern' : 'Employee'} ID or Password`
-      );
+  // Check for reset token in URL
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const token = urlParams.get('token');
+    if (token) {
+      setResetToken(token);
+      setShowResetPassword(true);
     }
-
-    setIsLoading(false);
-  };
+  }, []);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setCredentials(prev => ({
-      ...prev,
-      [name]: value
-    }));
-    if (error) setError('');
+    setCredentials(prev => ({ ...prev, [name]: value }));
+    setLocalError('');
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLocalError('');
+    try {
+      const response = await login({
+        username: credentials.username,
+        password: credentials.password,
+      });
+
+      console.log('Login response:', response);
+
+      // Adjust access to match actual response shape: no .data, user and token top-level keys
+      if (response && response.success && response.user) {
+        const apiRole = response.user.role;
+        console.log('API role:', apiRole);
+
+        const mappedRole = Object.keys(roleMap).find(
+          key => roleMap[key as keyof typeof roleMap] === apiRole
+        ) as 'admin' | 'employee' | 'ld_team' | 'intern' | 'mentor' | 'hod' | undefined;
+
+        console.log('Mapped role:', mappedRole);
+
+        if (!mappedRole) {
+          setLocalError(`Invalid user role received from server: ${apiRole || 'undefined'}`);
+          return;
+        }
+
+        const userData: User = {
+          empId: response.user.empId || response.user.username || '',
+          role: mappedRole === 'admin' ? 'ld_team' : mappedRole as 'employee' | 'ld_team' | 'intern' | 'mentor' | 'hod',
+          name: response.user.name,
+          department: response.user.department || '',
+        };
+
+        console.log('User data for onLogin:', userData);
+        
+        // Store token in localStorage and pass user data to parent
+        if (response.token) {
+          localStorage.setItem('token', response.token);
+          console.log('Token stored in localStorage');
+        }
+        
+        onLogin(userData);
+      } else {
+        setLocalError(authError || 'Login failed. Check your credentials and try again.');
+      }
+    } catch (error: any) {
+      console.error('Login error:', error.message, error.stack);
+      setLocalError(error.message || 'An error occurred during login.');
+    }
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-blue-700 flex items-center justify-center px-4">
       <div className="max-w-md w-full">
-        {/* Back Button */}
         {onBack && (
           <div className="mb-6">
             <button
@@ -87,8 +120,6 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
             </button>
           </div>
         )}
-        
-        {/* Header */}
         <div className="text-center mb-8">
           <div className="flex items-center justify-center space-x-3 mb-4">
             <Building2 className="h-12 w-12 text-orange-400" />
@@ -97,14 +128,10 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
               <p className="text-blue-200 text-sm">Intern Onboarding System</p>
             </div>
           </div>
-          <p className="text-blue-200">
-            Secure login with your assigned credentials
-          </p>
+          <p className="text-blue-200">Secure login with your assigned credentials</p>
         </div>
 
-        {/* Login Form */}
         <div className="bg-white rounded-lg shadow-xl p-8">
-          {/* Role Selection */}
           <div className="mb-6">
             <label className="block text-sm font-medium text-gray-700 mb-3">
               Select Your Role
@@ -114,9 +141,7 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
                 type="button"
                 onClick={() => setSelectedRole('employee')}
                 className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors duration-200 ${
-                  selectedRole === 'employee'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-600 hover:text-gray-800'
+                  selectedRole === 'employee' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-800'
                 }`}
               >
                 Employee
@@ -125,9 +150,7 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
                 type="button"
                 onClick={() => setSelectedRole('admin')}
                 className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors duration-200 ${
-                  selectedRole === 'admin'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-600 hover:text-gray-800'
+                  selectedRole === 'admin' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-800'
                 }`}
               >
                 Admin
@@ -136,20 +159,25 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
                 type="button"
                 onClick={() => setSelectedRole('mentor')}
                 className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors duration-200 ${
-                  selectedRole === 'mentor'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-600 hover:text-gray-800'
+                  selectedRole === 'mentor' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-800'
                 }`}
               >
                 Mentor
               </button>
               <button
                 type="button"
+                onClick={() => setSelectedRole('hod')}
+                className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors duration-200 ${
+                  selectedRole === 'hod' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-800'
+                }`}
+              >
+                HOD
+              </button>
+              <button
+                type="button"
                 onClick={() => setSelectedRole('intern')}
                 className={`flex-1 py-2 px-4 text-sm font-medium rounded-md transition-colors duration-200 ${
-                  selectedRole === 'intern'
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-600 hover:text-gray-800'
+                  selectedRole === 'intern' ? 'bg-blue-600 text-white' : 'text-gray-600 hover:text-gray-800'
                 }`}
               >
                 Intern
@@ -166,14 +194,15 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
                 <User className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
                 <input
                   type="text"
-                  name="empId"
-                  value={credentials.empId}
+                  name="username"
+                  value={credentials.username}
                   onChange={handleInputChange}
                   className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   placeholder={
                     selectedRole === 'employee' ? 'Enter Employee ID (e.g., EMP001)' :
                     selectedRole === 'admin' ? 'Enter Admin ID (e.g., IOCLAdmin)' :
                     selectedRole === 'mentor' ? 'Enter Mentor ID (e.g., MENTOR001)' :
+                    selectedRole === 'hod' ? 'Enter HOD ID (e.g., IOCLHOD001)' :
                     'Enter Intern ID (e.g., IOCL-123456)'
                   }
                   required
@@ -200,16 +229,17 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3 top-3 text-gray-400 hover:text-gray-600"
+                  tabIndex={-1}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
 
-            {error && (
+            {(localError || authError) && (
               <div className="flex items-center space-x-2 text-red-600 bg-red-50 p-3 rounded-md">
                 <AlertCircle className="h-4 w-4" />
-                <span className="text-sm">{error}</span>
+                <span className="text-sm">{localError || authError}</span>
               </div>
             )}
 
@@ -222,9 +252,20 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
             >
               {isLoading ? 'Signing in...' : 'Sign In'}
             </button>
+
+            {/* Forgot Password Link */}
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => setShowForgotPassword(true)}
+                className="flex items-center justify-center space-x-2 text-blue-600 hover:text-blue-700 text-sm transition-colors duration-200 mx-auto"
+              >
+                <HelpCircle className="h-4 w-4" />
+                <span>Forgot Password?</span>
+              </button>
+            </div>
           </form>
 
-          {/* Demo Credentials */}
           <div className="mt-6 pt-6 border-t border-gray-200">
             <h4 className="text-sm font-medium text-gray-700 mb-3">Demo Credentials:</h4>
             <div className="space-y-3 text-xs text-gray-600">
@@ -246,6 +287,13 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
                   <p><strong>Mentor:</strong> MENTOR002 / mentor123</p>
                 </div>
               )}
+              {selectedRole === 'hod' && (
+                <div className="bg-gray-50 p-2 rounded">
+                  <p><strong>HOD:</strong> IOCLHOD001 / HOD@123</p>
+                  <p><strong>HOD:</strong> IOCLHOD002 / HOD@123</p>
+                  <p><strong>HOD:</strong> IOCLHOD003 / HOD@123</p>
+                </div>
+              )}
               {selectedRole === 'intern' && (
                 <div className="bg-gray-50 p-2 rounded">
                   <p><strong>Intern:</strong> IOCL-123456 / intern123</p>
@@ -256,13 +304,37 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
           </div>
         </div>
 
-        {/* Footer */}
         <div className="text-center mt-8">
-          <p className="text-blue-200 text-sm">
-            © 2025 Indian Oil Corporation Limited. All rights reserved.
-          </p>
+          <p className="text-blue-200 text-sm">© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
         </div>
       </div>
+
+      {/* Forgot Password Modal */}
+      {showForgotPassword && (
+        <ForgotPassword
+          onBack={() => setShowForgotPassword(false)}
+          onSuccess={() => setShowForgotPassword(false)}
+        />
+      )}
+
+      {/* Reset Password Modal */}
+      {showResetPassword && resetToken && (
+        <ResetPassword
+          token={resetToken}
+          onBack={() => {
+            setShowResetPassword(false);
+            setResetToken(null);
+            // Remove token from URL
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }}
+          onSuccess={() => {
+            setShowResetPassword(false);
+            setResetToken(null);
+            // Remove token from URL
+            window.history.replaceState({}, document.title, window.location.pathname);
+          }}
+        />
+      )}
     </div>
   );
 };

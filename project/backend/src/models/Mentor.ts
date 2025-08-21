@@ -13,6 +13,7 @@ export interface IMentor extends Document {
   currentInterns: number;
   createdAt: Date;
   updatedAt: Date;
+  assignments?: any[]; // Virtual field for assignments
 }
 
 const MentorSchema = new Schema<IMentor>({
@@ -64,7 +65,21 @@ const MentorSchema = new Schema<IMentor>({
   },
 }, {
   timestamps: true,
+  toObject: { virtuals: true },
+  toJSON: { virtuals: true },
 });
 
+// Virtuals for reverse population of assignments
+MentorSchema.virtual('assignments', {
+  ref: 'Assignment',
+  localField: '_id',
+  foreignField: 'mentorId',
+  justOne: false,
+});
 
-export const Mentor = mongoose.model<IMentor>('Mentor', MentorSchema);
+// Ensure virtuals are included in toObject and toJSON
+MentorSchema.set('toObject', { virtuals: true });
+MentorSchema.set('toJSON', { virtuals: true });
+
+
+export const Mentor = mongoose.model<IMentor>('Mentor', MentorSchema, 'mentors');

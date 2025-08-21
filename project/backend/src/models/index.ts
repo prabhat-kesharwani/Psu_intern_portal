@@ -8,3 +8,7 @@ export { Task, ITask } from './Task';
 export { Project, IProject } from './Project';
 export { Feedback, IFeedback } from './Feedback';
 export { Meeting, IMeeting } from './Meeting';
+export { PasswordResetToken, IPasswordResetToken } from './PasswordResetToken';
+export { HOD, IHOD } from './HOD';
+export { MentorRequest, IMentorRequest } from './MentorRequest';
+export { NOCRequest, INOCRequest } from './NOCRequest';

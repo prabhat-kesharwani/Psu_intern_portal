@@ -1,12 +1,12 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
   plugins: [react()],
-  base: mode === 'production' ? '/iocl-intern-portal/' : '/',
+  base: '/iocl-intern-portal/',
   resolve: {
     alias: {
-      '@': '/src', // Should resolve to project/src/
+      '@': '/src',
     },
   },
   define: {
@@ -14,8 +14,8 @@ export default defineConfig(({ mode }) => ({
   },
   build: {
     outDir: 'dist',
-    sourcemap: mode !== 'production',
-    minify: mode === 'production' ? 'esbuild' : false,
+    sourcemap: process.env.NODE_ENV !== 'production',
+    minify: process.env.NODE_ENV === 'production' ? 'esbuild' : false,
     chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
@@ -39,10 +39,10 @@ export default defineConfig(({ mode }) => ({
     },
   },
   preview: {
-    port: 5173,
+    port: 4173,
     host: true,
   },
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
-}));
+});

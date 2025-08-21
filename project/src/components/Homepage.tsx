@@ -3,8 +3,9 @@ import { Building2, Target, Users, Award, ChevronRight, Upload } from 'lucide-re
 
 interface User {
   empId: string;
-  role: 'employee' | 'ld_team' | 'intern' | 'mentor';
+  role: 'employee' | 'ld_team' | 'intern' | 'mentor' | 'hod';
   name: string;
+  department: string;
 }
 
 interface HomepageProps {
@@ -29,7 +30,9 @@ const Homepage: React.FC<HomepageProps> = ({ user }) => {
             : user.role === 'intern'
             ? 'As an intern, you can submit your project reports and track your internship progress through this portal.'
             : user.role === 'mentor'
-            ? 'As a mentor, you can manage your assigned interns, assign tasks, provide feedback, and review their project submissions.'
+            ? 'As a mentor, you can manage your assigned interns, assign tasks, provide feedback, review their project submissions, and refer potential interns to the program.'
+            : user.role === 'hod'
+            ? 'As a Head of Department, you can review mentor requests, assign mentors to interns, oversee department intern progress, and refer potential interns to the program.'
             : 'As an IOCL employee, you can refer potential interns by filling their details in the system. Your referrals will be reviewed by the L&D team.'
           }
         </p>
@@ -87,6 +90,7 @@ const Homepage: React.FC<HomepageProps> = ({ user }) => {
             <li>• Schedule and manage meetings with interns</li>
             <li>• Review and approve/reject project submissions</li>
             <li>• Grade completed projects and provide feedback</li>
+            <li>• Refer potential interns through the Add Intern Details portal</li>
           </ul>
         </div>
       )}
@@ -106,6 +110,26 @@ const Homepage: React.FC<HomepageProps> = ({ user }) => {
             <li>• Track intern progress and manage tasks</li>
             <li>• Generate approval letters and completion certificates</li>
             <li>• Manage project submissions and evaluations</li>
+          </ul>
+        </div>
+      )}
+
+      {user.role === 'hod' && (
+        <div className="bg-indigo-50 border-l-4 border-indigo-500 p-6 rounded-lg">
+          <div className="flex items-center space-x-3 mb-4">
+            <Users className="h-6 w-6 text-indigo-600" />
+            <h3 className="text-lg font-semibold text-indigo-800">Head of Department Access</h3>
+          </div>
+          <p className="text-indigo-700 mb-4">
+            As a Head of Department, you have authority to manage mentor assignments and oversee intern progress:
+          </p>
+          <ul className="text-indigo-700 space-y-2">
+            <li>• Review mentor requests from the L&D team</li>
+            <li>• Assign mentors to interns based on department capacity</li>
+            <li>• Monitor mentor-intern relationships and progress</li>
+            <li>• Approve or reject mentor assignment requests</li>
+            <li>• View department statistics and intern performance</li>
+            <li>• Refer potential interns through the Add Intern Details portal</li>
           </ul>
         </div>
       )}

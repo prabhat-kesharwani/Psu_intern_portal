@@ -32,18 +32,20 @@ router.post('/',
     // For interns, use their own ID
     let actualInternId = internId;
     if (req.user!.role === 'INTERN') {
-      const intern = await Intern.findOne({ internId: req.user!.empId });
-      
-      if (!intern) {
-        throw new ApiError('Intern record not found', 404);
-      }
-      
-      actualInternId = intern._id.toString();
+      // For interns, use their empId (which is their internId string)
+      actualInternId = req.user!.empId!;
+    }
+
+    // Find the intern by internId string (not MongoDB _id)
+    const intern = await Intern.findOne({ internId: actualInternId });
+    
+    if (!intern) {
+      throw new ApiError('Intern record not found', 404);
     }
 
     // Get mentor assignment
     const assignment = await Assignment.findOne({
-      internId: actualInternId,
+      internId: intern._id,
       isActive: true,
     }).populate(['mentor', 'intern']);
 
@@ -60,11 +62,7 @@ router.post('/',
     });
     await project.save();
 
-    await project.populate([
-      { path: 'intern', select: 'name internId department' },
-      { path: 'mentor', select: 'name empId' },
-    ]);
-    logger.info(`Project submitted: ${project.title} by ${assignment.intern.name}`);
+    logger.info(`Project submitted: ${project.projectTitle} by ${project.internName}`);
 
     res.status(201).json({
       success: true,
@@ -96,11 +94,8 @@ router.get('/',
 
     // For mentors, only show their projects
     if (req.user?.role === 'MENTOR') {
-      const mentor = await Mentor.findOne({ empId: req.user.empId });
-
-      if (mentor) {
-        where.mentorId = mentor._id;
-      }
+      // Search by mentor's empId (string), not MongoDB _id
+      where.mentorId = req.user.empId;
     }
 
     if (mentorId && req.user?.role === 'ADMIN') {
@@ -230,7 +225,7 @@ router.put('/:id',
     if (!project) {
       throw new ApiError('Project not found', 404);
     }
-    logger.info(`Project ${status}: ${project.title} by ${project.intern.name}`);
+    logger.info(`Project ${status}: ${project.projectTitle} by ${project.internName}`);
 
     res.json({
       success: true,
@@ -277,7 +272,7 @@ router.post('/:id/upload',
       { new: true }
     );
 
-    logger.info(`Project file uploaded: ${project.title}`);
+    logger.info(`Project file uploaded: ${project.projectTitle}`);
 
     res.json({
       success: true,

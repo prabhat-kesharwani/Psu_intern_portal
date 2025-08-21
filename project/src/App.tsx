@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Building2, Users, ClipboardList, BarChart3, FileText, Upload } from 'lucide-react';
+import { Building2, Users, ClipboardList, BarChart3, FileText, Upload, Award } from 'lucide-react';
+import { AuthProvider } from './hooks/useAuth';
 import Login from './components/Login';
 import Homepage from './components/Homepage';
 import AddInternDetails from './components/AddInternDetails';
@@ -11,11 +12,16 @@ import InternPersonalDashboard from './components/InternPersonalDashboard';
 import LandingPage from './components/LandingPage';
 import ReviewApplications from './components/ReviewApplications';
 import MentorDashboard from './components/MentorDashboard';
+import HODDashboard from './components/HODDashboard';
+import MentorRequests from './components/MentorRequests';
+import DepartmentStats from './components/DepartmentStats';
+import SendCompletionCertificates from './components/SendCompletionCertificates';
 
 interface User {
   empId: string;
-  role: 'employee' | 'ld_team' | 'intern' | 'mentor';
+  role: 'employee' | 'ld_team' | 'intern' | 'mentor' | 'hod';
   name: string;
+  department: string;
 }
 
 function App() {
@@ -29,6 +35,8 @@ function App() {
   };
 
   const handleLogout = () => {
+    // Remove token from localStorage
+    localStorage.removeItem('token');
     setUser(null);
     setActiveTab('home');
     setShowLogin(false);
@@ -44,7 +52,11 @@ function App() {
 
   // If showing login page
   if (showLogin && !user) {
-    return <Login onLogin={handleLogin} onBack={handleBackToHome} />;
+    return (
+      <AuthProvider>
+        <Login onLogin={handleLogin} onBack={handleBackToHome} />
+      </AuthProvider>
+    );
   }
 
   // If not logged in, show landing page
@@ -68,38 +80,48 @@ function App() {
       { id: 'departments', label: 'Departments & Mentors', icon: ClipboardList },
       { id: 'track', label: 'Track Application', icon: BarChart3 },
       { id: 'dashboard', label: 'Intern Dashboard', icon: FileText },
-      { id: 'project-submission', label: 'Project Submission', icon: Upload },
+      { id: 'send-certificates', label: 'Send Completion Certificates', icon: Award },
     ] : []),
     ...(user.role === 'mentor' ? [
       { id: 'mentor-dashboard', label: 'Intern Dashboard', icon: Users },
-      { id: 'mentor-projects', label: 'Submitted Projects', icon: FileText },
+      { id: 'add-intern', label: 'Add Intern Details', icon: Users },
     ] : []),
+         ...(user.role === 'hod' ? [
+       { id: 'mentor-requests', label: 'Mentor Requests', icon: ClipboardList },
+       { id: 'department-stats', label: 'Department Stats', icon: BarChart3 },
+       { id: 'add-intern', label: 'Add Intern Details', icon: Users },
+     ] : []),
   ];
 
   const renderTabContent = () => {
     switch (activeTab) {
       case 'home':
-        return <Homepage user={user} />;
+        return <Homepage user={user as User} />;
       case 'add-intern':
-        return <AddInternDetails user={user} />;
+        return <AddInternDetails user={user as User} />;
       case 'review-applications':
-        return user.role === 'ld_team' ? <ReviewApplications /> : <Homepage user={user} />;
+        return user.role === 'ld_team' ? <ReviewApplications /> : <Homepage user={user as User} />;
       case 'departments':
-        return user.role === 'ld_team' ? <DepartmentsMentors /> : <Homepage user={user} />;
+        return user.role === 'ld_team' ? <DepartmentsMentors /> : <Homepage user={user as User} />;
       case 'track':
-        return (user.role === 'ld_team' || user.role === 'intern') ? <TrackApplication user={user} /> : <Homepage user={user} />;
+        return (user.role === 'ld_team' || user.role === 'intern') ? <TrackApplication user={user as User} /> : <Homepage user={user as User} />;
       case 'dashboard':
-        return user.role === 'ld_team' ? <InternDashboard /> : <Homepage user={user} />;
+        return user.role === 'ld_team' ? <InternDashboard /> : <Homepage user={user as User} />;
       case 'project-submission':
-        return (user.role === 'ld_team' || user.role === 'intern') ? <ProjectSubmission user={user} /> : <Homepage user={user} />;
+        return (user.role === 'ld_team' || user.role === 'intern') ? <ProjectSubmission user={user as User} /> : <Homepage user={user as User} />;
+      case 'send-certificates':
+        return user.role === 'ld_team' ? <SendCompletionCertificates /> : <Homepage user={user as User} />;
       case 'intern-dashboard':
-        return user.role === 'intern' ? <InternPersonalDashboard user={user} /> : <Homepage user={user} />;
+        return user.role === 'intern' ? <InternPersonalDashboard user={user as User} /> : <Homepage user={user as User} />;
       case 'mentor-dashboard':
-        return user.role === 'mentor' ? <MentorDashboard user={user} activeTab="dashboard" /> : <Homepage user={user} />;
-      case 'mentor-projects':
-        return user.role === 'mentor' ? <MentorDashboard user={user} activeTab="projects" /> : <Homepage user={user} />;
+        return user.role === 'mentor' ? <MentorDashboard user={user} /> : <Homepage user={user as User} />;
+
+      case 'mentor-requests':
+        return user.role === 'hod' ? <MentorRequests user={user as User} /> : <Homepage user={user as User} />;
+      case 'department-stats':
+        return user.role === 'hod' ? <DepartmentStats user={user as User} /> : <Homepage user={user as User} />;
       default:
-        return <Homepage user={user} />;
+        return <Homepage user={user as User} />;
     }
   };
 
@@ -119,9 +141,9 @@ function App() {
             <div className="flex items-center space-x-4">
               <div className="text-right">
                 <p className="text-sm text-blue-200">Welcome, {user.name}</p>
-                <p className="text-xs text-blue-300">
-                  {user.role === 'ld_team' ? 'L&D Team Member' : user.role === 'intern' ? 'Intern' : user.role === 'mentor' ? 'Mentor' : 'Employee'} • {user.empId}
-                </p>
+                                 <p className="text-xs text-blue-300">
+                   {user.role === 'ld_team' ? 'L&D Team Member' : user.role === 'intern' ? 'Intern' : user.role === 'mentor' ? 'Mentor' : user.role === 'hod' ? 'Head of Department' : 'Employee'} • {user.empId}
+                 </p>
               </div>
               <button
                 onClick={handleLogout}

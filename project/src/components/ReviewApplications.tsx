@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ClipboardList, Search, Eye, CheckCircle, XCircle, User, Mail, Phone, Calendar, MapPin, GraduationCap, Building } from 'lucide-react';
+import { internAPI } from '../utils/api';
 
 interface Application {
   id: string;
@@ -34,93 +35,201 @@ const ReviewApplications: React.FC = () => {
   const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
   const [showModal, setShowModal] = useState(false);
 
-  const [applications, setApplications] = useState<Application[]>([
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      name: 'Rahul Sharma',
-      email: 'rahul.sharma@college.edu',
-      phone: '9876543210',
-      collegeName: 'IIT Delhi',
-      course: 'B.Tech Computer Science',
-      semester: '6th',
-      rollNumber: 'CS2021001',
-      department: 'Engineering',
-      startDate: '2025-01-15',
-      endDate: '2025-03-15',
-      address: 'New Delhi',
-      referredBy: 'Rajesh Kumar',
-      referredByEmpId: 'EMP001',
-      submittedDate: '2025-01-15',
-      documents: {
-        photo: 'photo.jpg',
-        resume: 'resume.pdf',
-        collegeId: 'college_id.pdf',
-        lastSemesterResult: 'result.pdf',
-        noc: 'noc.pdf',
-        idProof: 'aadhar.pdf'
-      }
-    },
-    {
-      id: '2',
-      internId: 'IOCL-123457',
-      name: 'Priya Patel',
-      email: 'priya.patel@college.edu',
-      phone: '9876543211',
-      collegeName: 'NIT Surat',
-      course: 'B.Tech Information Technology',
-      semester: '7th',
-      rollNumber: 'IT2020045',
-      department: 'Information Technology',
-      startDate: '2025-01-20',
-      endDate: '2025-03-20',
-      address: 'Surat, Gujarat',
-      referredBy: 'Priya Sharma',
-      referredByEmpId: 'EMP002',
-      submittedDate: '2025-01-16',
-      documents: {
-        photo: 'photo.jpg',
-        resume: 'resume.pdf',
-        collegeId: 'college_id.pdf',
-        lastSemesterResult: 'result.pdf',
-        idProof: 'pan.pdf'
-      }
-    },
-    {
-      id: '3',
-      internId: 'IOCL-123458',
-      name: 'Amit Singh',
-      email: 'amit.singh@college.edu',
-      phone: '9876543212',
-      collegeName: 'Delhi University',
-      course: 'MBA Human Resources',
-      semester: '3rd',
-      rollNumber: 'MBA2023012',
-      department: 'Human Resources',
-      startDate: '2025-02-01',
-      endDate: '2025-04-01',
-      address: 'Delhi',
-      referredBy: 'Amit Patel',
-      referredByEmpId: 'EMP003',
-      submittedDate: '2025-01-14',
-      documents: {
-        photo: 'photo.jpg',
-        resume: 'resume.pdf',
-        collegeId: 'college_id.pdf',
-        lastSemesterResult: 'result.pdf',
-        noc: 'noc.pdf',
-        idProof: 'aadhar.pdf',
-        otherDocument: 'recommendation.pdf'
-      }
-    }
-  ]);
+  const [applications, setApplications] = useState<Application[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleStatusUpdate = (applicationId: string, newStatus: 'Approved' | 'Rejected') => {
-    // Remove the application from the review list after decision
-    setApplications(prev => prev.filter(app => app.id !== applicationId));
-    setShowModal(false);
-    setSelectedApplication(null);
-    alert(`Application ${newStatus.toLowerCase()} successfully! Status will be visible in Track Application section.`);
+  // Helper function to get full backend URL for documents
+  const getDocumentUrl = (documentPath: string) => {
+    if (documentPath.startsWith('http')) {
+      return documentPath; // Already a full URL
+    }
+    // Construct full backend URL
+    return `http://localhost:3001${documentPath}`;
+  };
+
+  // Helper function to preview document
+  const previewDocument = (url: string, documentType: string) => {
+    try {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (error) {
+      console.error(`Error opening ${documentType}:`, error);
+      // Fallback: try to download
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = '';
+      link.click();
+    }
+  };
+
+  // Fetch L&D assigned final dates for an intern
+  const fetchLDAssignedDates = async (internId: string) => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      const response = await fetch(`/api/mentor-requests?internId=${internId}`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch L&D assigned dates: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      
+      if (result.success && result.data && result.data.length > 0) {
+        // Find the approved mentor request for this intern
+        const approvedRequest = result.data.find((request: any) => 
+          request.internId === internId && request.status === 'approved'
+        );
+        
+        if (approvedRequest) {
+          return {
+            startDate: approvedRequest.startDate,
+            endDate: approvedRequest.endDate
+          };
+        }
+      }
+      
+      return null;
+    } catch (error) {
+      console.error('Error fetching L&D assigned dates:', error);
+      return null;
+    }
+  };
+
+  // Fetch pending applications on component mount
+  useEffect(() => {
+    fetchPendingApplications();
+  }, []);
+
+  const fetchPendingApplications = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await internAPI.getPendingApplications();
+      
+      if (response.success && response.data) {
+        // Transform backend data to match frontend interface and fetch L&D dates
+        const transformedApplications = await Promise.all(
+          response.data.map(async (app: any) => {
+            // Try to fetch L&D assigned dates
+            let finalStartDate = app.internId?.startDate;
+            let finalEndDate = app.internId?.endDate;
+            
+            try {
+              const ldDates = await fetchLDAssignedDates(app.internId?.internId);
+              if (ldDates) {
+                finalStartDate = ldDates.startDate;
+                finalEndDate = ldDates.endDate;
+              }
+            } catch (error) {
+              console.warn(`Could not fetch L&D dates for ${app.internId?.internId}, using preferred dates`);
+            }
+
+            return {
+              id: app._id,
+              internId: app.internId?.internId || 'N/A',
+              name: app.internId?.name || 'Unknown',
+              email: app.internId?.email || '',
+              phone: app.internId?.phone || '',
+              collegeName: app.internId?.institute || '',
+              course: app.internId?.course || '',
+              semester: app.internId?.semester || '',
+              rollNumber: app.internId?.rollNumber || '',
+              department: app.internId?.department || '',
+              startDate: finalStartDate ? new Date(finalStartDate).toISOString().split('T')[0] : '',
+              endDate: finalEndDate ? new Date(finalEndDate).toISOString().split('T')[0] : '',
+              address: app.internId?.address || '',
+              referredBy: app.internId?.referredBy || '',
+              referredByEmpId: app.internId?.referredByEmpId || '',
+              submittedDate: app.createdAt ? new Date(app.createdAt).toISOString().split('T')[0] : '',
+              documents: app.internId?.documents || {}
+            };
+          })
+        );
+        
+        setApplications(transformedApplications);
+      } else {
+        setError('Failed to fetch applications');
+      }
+    } catch (error: any) {
+      console.error('Error fetching applications:', error);
+      setError(error.message || 'Failed to fetch applications');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleStatusUpdate = async (applicationId: string, newStatus: 'Approved' | 'Rejected') => {
+    try {
+      const status = newStatus === 'Approved' ? 'APPROVED' : 'REJECTED';
+      const response = await internAPI.updateApplicationStatus(applicationId, { status });
+      
+      if (response.success) {
+        // Remove the application from the review list after decision
+        setApplications(prev => prev.filter(app => app.id !== applicationId));
+        setShowModal(false);
+        setSelectedApplication(null);
+        alert(`Application ${newStatus.toLowerCase()} successfully! Status will be visible in Track Application section.`);
+      } else {
+        alert('Failed to update application status. Please try again.');
+      }
+    } catch (error: any) {
+      console.error('Error updating application status:', error);
+      alert('Error updating application status: ' + error.message);
+    }
+  };
+
+  const handleDeleteIntern = async (applicationId: string) => {
+    if (!window.confirm('Are you sure you want to delete this intern? This action cannot be undone and will remove all associated data.')) {
+      return;
+    }
+
+    try {
+      // First get the intern ID from the application
+      const response = await fetch(`/api/applications/${applicationId}`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch application details');
+      }
+
+      const applicationData = await response.json();
+      const internId = applicationData.data.internId._id;
+
+      // Now delete the intern
+      const deleteResponse = await fetch(`/api/interns/${internId}`, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${localStorage.getItem('token')}`
+        }
+      });
+
+      if (deleteResponse.ok) {
+        alert('Intern deleted successfully');
+        // Refresh applications list
+        fetchPendingApplications();
+        setShowModal(false);
+        setSelectedApplication(null);
+      } else {
+        const errorData = await deleteResponse.json();
+        throw new Error(errorData.message || 'Failed to delete intern');
+      }
+    } catch (error) {
+      console.error('Error deleting intern:', error);
+      alert(`Error deleting intern: ${error.message}`);
+    }
   };
 
   const filteredApplications = applications.filter(app => {
@@ -159,9 +268,31 @@ const ReviewApplications: React.FC = () => {
           </div>
         </div>
 
+        {/* Loading State */}
+        {loading && (
+          <div className="text-center py-8">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading applications...</p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {error && (
+          <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-lg mb-6">
+            <p className="text-red-700">{error}</p>
+            <button 
+              onClick={fetchPendingApplications}
+              className="mt-2 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Applications List */}
-        <div className="space-y-4">
-          {filteredApplications.map(application => (
+        {!loading && !error && (
+          <div className="space-y-4">
+            {filteredApplications.map(application => (
             <div key={application.id} className="bg-gray-50 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="flex-1">
@@ -211,16 +342,24 @@ const ReviewApplications: React.FC = () => {
                     <XCircle className="h-4 w-4" />
                     <span>Reject</span>
                   </button>
+                  <button
+                    onClick={() => handleDeleteIntern(application.id)}
+                    className="flex items-center space-x-1 px-3 py-2 bg-gray-800 text-white rounded-md hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-600 transition-colors duration-200"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    <span>Delete</span>
+                  </button>
                 </div>
               </div>
             </div>
-          ))}
-        </div>
+            ))}
 
-        {filteredApplications.length === 0 && (
-          <div className="text-center py-8">
-            <ClipboardList className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-600">No applications found for review.</p>
+            {filteredApplications.length === 0 && !loading && !error && (
+              <div className="text-center py-8">
+                <ClipboardList className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <p className="text-gray-600">No applications found for review.</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -299,12 +438,103 @@ const ReviewApplications: React.FC = () => {
                   {/* Documents */}
                   <div className="bg-gray-50 rounded-lg p-6">
                     <h4 className="text-lg font-semibold text-gray-800 mb-4">Uploaded Documents</h4>
+                    <p className="text-sm text-gray-600 mb-4">
+                      Documents are displayed below. You can view them inline, open in new tabs, or download them for offline review.
+                    </p>
                     <div className="grid md:grid-cols-2 gap-4 text-sm">
                       {Object.entries(selectedApplication.documents).map(([key, value]) => (
                         value && (
-                          <div key={key} className="flex items-center justify-between bg-white p-3 rounded-md">
-                            <span className="capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
-                            <span className="text-green-600 font-medium">{value}</span>
+                          <div key={key} className="bg-white p-3 rounded-md">
+                            <div className="flex items-center justify-between mb-2">
+                              <span className="capitalize font-medium text-gray-700">
+                                {key.replace(/([A-Z])/g, ' $1').trim()}:
+                              </span>
+                            </div>
+                            <div className="flex flex-col space-y-2">
+                              {/* Display document based on type */}
+                              {value.endsWith('.pdf') ? (
+                                <div className="space-y-2">
+                                  <div className="bg-gray-100 p-4 rounded-lg border-2 border-dashed border-gray-300">
+                                    <div className="text-center">
+                                      <div className="text-gray-500 mb-2">
+                                        📄 PDF Document: {key.replace(/([A-Z])/g, ' $1').trim()}
+                                      </div>
+                                      <div className="text-sm text-gray-400 mb-3">
+                                        Click the links below to view or download
+                                      </div>
+                                      <div className="flex space-x-2 justify-center">
+                                        <a
+                                          href={getDocumentUrl(value)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center px-3 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors"
+                                        >
+                                          👁️ View PDF
+                                        </a>
+                                        <a
+                                          href={getDocumentUrl(value)}
+                                          download
+                                          className="inline-flex items-center px-3 py-2 bg-green-600 text-white text-sm rounded-md hover:bg-green-700 transition-colors"
+                                        >
+                                          📥 Download PDF
+                                        </a>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : value.match(/\.(jpg|jpeg|png|gif)$/i) ? (
+                                <div className="space-y-2">
+                                  <div className="bg-gray-100 p-4 rounded-lg border-2 border-dashed border-gray-300">
+                                    <div className="text-center">
+                                      <div className="text-gray-500 mb-2">
+                                        🖼️ Image Document: {key.replace(/([A-Z])/g, ' $1').trim()}
+                                      </div>
+                                      <div className="text-sm text-gray-400 mb-3">
+                                        Click the links below to view or download
+                                      </div>
+                                      <div className="flex space-x-2 justify-center">
+                                        <a
+                                          href={getDocumentUrl(value)}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                          className="inline-flex items-center px-3 py-2 bg-blue-600 text-white text-sm rounded-md hover:bg-blue-700 transition-colors"
+                                        >
+                                          👁️ View Image
+                                        </a>
+                                        <a
+                                          href={getDocumentUrl(value)}
+                                          download
+                                          className="inline-flex items-center px-3 py-2 bg-green-600 text-white text-sm rounded-md hover:bg-green-700 transition-colors"
+                                        >
+                                          📥 Download Image
+                                        </a>
+                                      </div>
+                                    </div>
+                                  </div>
+                                </div>
+                              ) : (
+                                <div className="flex items-center justify-between">
+                                  <span className="text-sm text-gray-600">{value}</span>
+                                  <div className="flex space-x-2">
+                                    <a
+                                      href={getDocumentUrl(value)}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="text-blue-600 hover:text-blue-800 text-sm underline"
+                                    >
+                                      View Document
+                                    </a>
+                                    <a
+                                      href={getDocumentUrl(value)}
+                                      download
+                                      className="text-green-600 hover:text-green-800 text-sm underline"
+                                    >
+                                      Download
+                                    </a>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         )
                       ))}
@@ -326,6 +556,13 @@ const ReviewApplications: React.FC = () => {
                     >
                       <CheckCircle className="h-4 w-4" />
                       <span>Accept Application</span>
+                    </button>
+                    <button
+                      onClick={() => handleDeleteIntern(selectedApplication.id)}
+                      className="flex items-center space-x-2 px-6 py-3 bg-gray-800 text-white rounded-md hover:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-gray-600 transition-colors duration-200"
+                    >
+                      <XCircle className="h-4 w-4" />
+                      <span>Delete Intern</span>
                     </button>
                   </div>
                 </div>

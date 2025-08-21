@@ -4,16 +4,24 @@ import { z } from 'zod';
 // Load environment variables
 dotenv.config();
 
+// Debug: Log environment variables
+console.log('Environment variables loaded:');
+console.log('NODE_ENV:', process.env.NODE_ENV);
+console.log('PORT:', process.env.PORT);
+console.log('MONGO_URI:', process.env.MONGO_URI ? 'Set' : 'Not set');
+console.log('JWT_SECRET:', process.env.JWT_SECRET ? 'Set' : 'Not set');
+console.log('JWT_EXPIRES_IN:', process.env.JWT_EXPIRES_IN);
+
 // Environment validation schema
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.string().transform(Number).default('3001'),
   
   // Database
-  MONGO_URI: z.string().min(1, 'mongodb+srv://harsh17215:Har@12345@cluster0.6ggy07q.mongodb.net'),
+  MONGO_URI: z.string().min(1),
   
   // JWT
-  JWT_SECRET: z.string().min(32, 'x7y9z2a4b6c8d0e2f4g6h8i0j2k4l6m8'),
+  JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().default('1h'),
   
   // AWS S3 (optional)
@@ -30,7 +38,7 @@ const envSchema = z.object({
   
   // Rate limiting
   RATE_LIMIT_WINDOW_MS: z.string().transform(Number).default('900000'), // 15 minutes
-  RATE_LIMIT_MAX_REQUESTS: z.string().transform(Number).default('100'),
+  RATE_LIMIT_MAX_REQUESTS: z.string().transform(Number).default('1000'), // Increased for development
   
   // File upload
   MAX_FILE_SIZE: z.string().transform(Number).default('5242880'), // 5MB
@@ -38,6 +46,9 @@ const envSchema = z.object({
   
   // CORS
   CORS_ORIGIN: z.string().default('http://localhost:4173'),
+  
+  // Frontend URL for email links
+  FRONTEND_URL: z.string().default('http://localhost:4173'),
   
   // Security
   BCRYPT_ROUNDS: z.string().transform(Number).default('12'),
@@ -74,5 +85,6 @@ export const {
   MAX_FILE_SIZE,
   UPLOAD_DIR,
   CORS_ORIGIN,
+  FRONTEND_URL,
   BCRYPT_ROUNDS,
 } = env;

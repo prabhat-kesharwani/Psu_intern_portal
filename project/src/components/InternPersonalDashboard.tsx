@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { User, Calendar, CheckCircle, Clock, AlertCircle, Star, MessageCircle, FileText } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { User, Calendar, CheckCircle, Clock, AlertCircle, FileText } from 'lucide-react';
 
 interface Task {
   id: string;
@@ -7,22 +7,9 @@ interface Task {
   title: string;
   description: string;
   dueDate: string;
-  status: 'Pending' | 'In Progress' | 'Completed';
-  priority: 'Low' | 'Medium' | 'High';
+  status: string;
+  priority: string;
   assignedBy: string;
-}
-
-interface Review {
-  id: string;
-  internId: string;
-  mentor: string;
-  rating: number;
-  communication: number;
-  technical: number;
-  teamwork: number;
-  initiative: number;
-  comments: string;
-  date: string;
 }
 
 interface Meeting {
@@ -32,8 +19,8 @@ interface Meeting {
   title: string;
   date: string;
   time: string;
-  type: 'Weekly Review' | 'Project Discussion' | 'Feedback Session';
-  status: 'Scheduled' | 'Completed' | 'Cancelled';
+  type: string;
+  status: string;
   agenda?: string;
 }
 
@@ -49,84 +36,179 @@ interface InternPersonalDashboardProps {
 
 const InternPersonalDashboard: React.FC<InternPersonalDashboardProps> = ({ user }) => {
   const [activeTab, setActiveTab] = useState('tasks');
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [meetings, setMeetings] = useState<Meeting[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  // Mock data - filtered for the logged-in intern
-  const tasks: Task[] = [
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      title: 'Pipeline Safety Analysis',
-      description: 'Analyze safety protocols for oil pipeline systems and prepare initial report',
-      dueDate: '2025-01-25',
-      status: 'In Progress',
-      priority: 'High',
-      assignedBy: 'Dr. Rajesh Kumar'
-    },
-    {
-      id: '2',
-      internId: 'IOCL-123456',
-      title: 'Technical Documentation',
-      description: 'Create technical documentation for project methodology',
-      dueDate: '2025-02-05',
-      status: 'Pending',
-      priority: 'Medium',
-      assignedBy: 'Dr. Rajesh Kumar'
-    },
-    {
-      id: '3',
-      internId: 'IOCL-123456',
-      title: 'Literature Review',
-      description: 'Complete literature review on pipeline safety standards',
-      dueDate: '2025-01-30',
-      status: 'Completed',
-      priority: 'Low',
-      assignedBy: 'Dr. Rajesh Kumar'
-    }
-  ].filter(task => task.internId === user.empId);
+  // Fetch intern's tasks from API
+  const fetchInternTasks = async () => {
+    try {
+      // Debug logging
+      console.log('User object:', user);
+      console.log('User empId:', user.empId);
+      
+      if (!user.empId) {
+        console.error('User empId is missing, cannot fetch tasks');
+        setError('User ID is missing');
+        return;
+      }
 
-  const reviews: Review[] = [
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      mentor: 'Dr. Rajesh Kumar',
-      rating: 8,
-      communication: 8,
-      technical: 7,
-      teamwork: 9,
-      initiative: 8,
-      comments: 'Shows excellent potential and good learning attitude. Keep up the good work on the pipeline safety analysis. Your approach to problem-solving is commendable.',
-      date: '2025-01-18'
-    }
-  ].filter(review => review.internId === user.empId);
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
 
-  const meetings: Meeting[] = [
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      mentor: 'Dr. Rajesh Kumar',
-      title: 'Weekly Progress Review',
-      date: '2025-01-22',
-      time: '10:00',
-      type: 'Weekly Review',
-      status: 'Scheduled',
-      agenda: 'Discuss progress on pipeline safety analysis and address any challenges'
-    },
-    {
-      id: '2',
-      internId: 'IOCL-123456',
-      mentor: 'Dr. Rajesh Kumar',
-      title: 'Project Methodology Discussion',
-      date: '2025-01-15',
-      time: '14:00',
-      type: 'Project Discussion',
-      status: 'Completed',
-      agenda: 'Review project approach and finalize methodology'
+      const response = await fetch(`http://localhost:3001/api/mentor-requests/intern/${user.empId}/tasks`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch tasks: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        // Transform the data to match our interface
+        const transformedTasks = result.data.map((task: any) => ({
+          id: task._id,
+          internId: task.internId,
+          title: task.title,
+          description: task.description,
+          dueDate: new Date(task.dueDate).toLocaleDateString(),
+          status: task.status,
+          priority: task.priority,
+          assignedBy: task.assignedBy
+        }));
+        setTasks(transformedTasks);
+      } else {
+        console.error('Failed to fetch tasks:', result.message);
+        setTasks([]);
+      }
+    } catch (error) {
+      console.error('Error fetching intern tasks:', error);
+      setTasks([]);
     }
-  ].filter(meeting => meeting.internId === user.empId);
+  };
+
+  // Fetch intern's meetings from API
+  const fetchInternMeetings = async () => {
+    try {
+      if (!user.empId) {
+        console.error('User empId is missing, cannot fetch meetings');
+        setError('User ID is missing');
+        return;
+      }
+
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      const response = await fetch(`http://localhost:3001/api/mentor-requests/intern/${user.empId}/meetings`, {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch meetings: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        // Transform the data to match our interface
+        const transformedMeetings = result.data.map((meeting: any) => ({
+          id: meeting._id,
+          internId: meeting.internId,
+          mentor: meeting.mentorName,
+          title: meeting.title,
+          date: new Date(meeting.date).toLocaleDateString(),
+          time: meeting.time,
+          type: meeting.type,
+          status: meeting.status,
+          agenda: meeting.agenda
+        }));
+        setMeetings(transformedMeetings);
+      } else {
+        console.error('Failed to fetch meetings:', result.message);
+        setMeetings([]);
+      }
+    } catch (error) {
+      console.error('Error fetching intern meetings:', error);
+      setMeetings([]);
+    }
+  };
+
+  useEffect(() => {
+    fetchInternTasks();
+    fetchInternMeetings();
+    setLoading(false);
+  }, [user.empId]);
+
+  // Update task status
+  const handleTaskStatusUpdate = async (taskId: string, newStatus: 'Pending' | 'In Progress' | 'Completed') => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No authentication token found');
+      }
+
+      const response = await fetch(`http://localhost:3001/api/mentor-requests/tasks/${taskId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          status: newStatus
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to update task status: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+      if (result.success) {
+        // Update local state
+        setTasks(prev => prev.map(task =>
+          task.id === taskId ? { ...task, status: newStatus } : task
+        ));
+        alert(`Task marked as ${newStatus.toLowerCase()} successfully!`);
+      } else {
+        throw new Error(result.message || 'Failed to update task status');
+      }
+    } catch (error) {
+      console.error('Error updating task status:', error);
+      alert(`Failed to update task status: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="text-center py-12">
+        <AlertCircle className="mx-auto h-12 w-12 text-red-400 mb-4" />
+        <h3 className="text-lg font-medium text-gray-900 mb-2">Error Loading Data</h3>
+        <p className="text-sm text-gray-600">{error}</p>
+      </div>
+    );
+  }
 
   const tabs = [
     { id: 'tasks', label: 'My Tasks', icon: CheckCircle },
-    { id: 'reviews', label: 'Mentor Reviews', icon: Star },
     { id: 'meetings', label: 'Meetings', icon: Calendar },
   ];
 
@@ -215,7 +297,16 @@ const InternPersonalDashboard: React.FC<InternPersonalDashboardProps> = ({ user 
           <div className="space-y-6">
             <h3 className="text-lg font-semibold text-gray-700">Assigned Tasks</h3>
             <div className="space-y-4">
-              {tasks.map(task => (
+              {tasks.length === 0 ? (
+                <div className="text-center py-12">
+                  <CheckCircle className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Tasks Assigned</h3>
+                  <p className="text-sm text-gray-600">
+                    You don't have any tasks assigned yet. Your mentor will assign tasks when they're ready.
+                  </p>
+                </div>
+              ) : (
+                tasks.map(task => (
                 <div key={task.id} className="bg-gray-50 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="flex-1">
@@ -235,61 +326,33 @@ const InternPersonalDashboard: React.FC<InternPersonalDashboardProps> = ({ user 
                         <p><strong>Due Date:</strong> {task.dueDate}</p>
                       </div>
                     </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Reviews Tab */}
-        {activeTab === 'reviews' && (
-          <div className="space-y-6">
-            <h3 className="text-lg font-semibold text-gray-700">Mentor Reviews & Feedback</h3>
-            <div className="space-y-4">
-              {reviews.map(review => (
-                <div key={review.id} className="bg-white border rounded-lg p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <div>
-                      <h4 className="text-lg font-semibold text-gray-800">Review from {review.mentor}</h4>
-                      <p className="text-sm text-gray-600">{review.date}</p>
-                    </div>
-                    <div className="flex items-center space-x-2">
-                      <Star className="h-5 w-5 text-yellow-500" />
-                      <span className="text-lg font-bold text-gray-700">{review.rating}/10</span>
-                    </div>
-                  </div>
-                  
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-blue-600">{review.communication}</div>
-                      <div className="text-sm text-gray-600">Communication</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-green-600">{review.technical}</div>
-                      <div className="text-sm text-gray-600">Technical Skills</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-purple-600">{review.teamwork}</div>
-                      <div className="text-sm text-gray-600">Teamwork</div>
-                    </div>
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-orange-600">{review.initiative}</div>
-                      <div className="text-sm text-gray-600">Initiative</div>
-                    </div>
-                  </div>
-                  
-                  <div className="bg-blue-50 p-4 rounded-lg">
-                    <div className="flex items-start space-x-2">
-                      <MessageCircle className="h-5 w-5 text-blue-600 mt-0.5" />
-                      <div>
-                        <h5 className="font-medium text-blue-800 mb-1">Mentor's Comments</h5>
-                        <p className="text-blue-700">{review.comments}</p>
-                      </div>
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      {task.status === 'Pending' && (
+                        <button
+                          onClick={() => handleTaskStatusUpdate(task.id, 'In Progress')}
+                          className="px-3 py-1 bg-orange-600 text-white text-xs rounded-md hover:bg-orange-700 transition-colors duration-200"
+                        >
+                          Start Task
+                        </button>
+                      )}
+                      {task.status === 'In Progress' && (
+                        <button
+                          onClick={() => handleTaskStatusUpdate(task.id, 'Completed')}
+                          className="px-3 py-1 bg-green-600 text-white text-xs rounded-md hover:bg-green-700 transition-colors duration-200"
+                        >
+                          Mark Complete
+                        </button>
+                        )}
+                      {task.status === 'Completed' && (
+                        <span className="px-3 py-1 bg-green-100 text-green-800 text-xs rounded-md">
+                          Completed
+                        </span>
+                      )}
                     </div>
                   </div>
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
         )}
@@ -299,7 +362,16 @@ const InternPersonalDashboard: React.FC<InternPersonalDashboardProps> = ({ user 
           <div className="space-y-6">
             <h3 className="text-lg font-semibold text-gray-700">Meeting Schedule</h3>
             <div className="space-y-4">
-              {meetings.map(meeting => (
+              {meetings.length === 0 ? (
+                <div className="text-center py-12">
+                  <Calendar className="mx-auto h-12 w-12 text-gray-400 mb-4" />
+                  <h3 className="text-lg font-medium text-gray-900 mb-2">No Meetings Scheduled</h3>
+                  <p className="text-sm text-gray-600">
+                    You don't have any meetings scheduled yet. Your mentor will schedule meetings as needed.
+                  </p>
+                </div>
+              ) : (
+                meetings.map(meeting => (
                 <div key={meeting.id} className="bg-gray-50 rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                     <div className="flex-1">
@@ -321,7 +393,8 @@ const InternPersonalDashboard: React.FC<InternPersonalDashboardProps> = ({ user 
                     </div>
                   </div>
                 </div>
-              ))}
+              ))
+              )}
             </div>
           </div>
         )}

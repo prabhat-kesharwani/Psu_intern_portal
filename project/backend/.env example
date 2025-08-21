@@ -6,7 +6,7 @@ PORT=3001
 
 # Database Configuration
 # DATABASE_URL="postgresql://username:password@localhost:5432/iocl_intern_portal"
-MONGO_URI="mongodb+srv://harsh17215:Har@12345@cluster0.6ggy07q.mongodb.net"
+MONGO_URI="mongodb+srv://harsh17215:Har@12345@cluster0.6ggy07q.mongodb.net/test"
 # JWT Configuration
 JWT_SECRET="x7y9z2a4b6c8d0e2f4g6h8i0j2k4l6m8"
 JWT_EXPIRES_IN="1h"

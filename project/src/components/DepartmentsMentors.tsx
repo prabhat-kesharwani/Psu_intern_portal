@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Users, UserPlus, Edit3, Search, Plus, Trash2, Clock, User } from 'lucide-react';
+import { Users, UserPlus } from 'lucide-react';
+import { mentorAPI, internAPI } from '../utils/api';
 
 interface Mentor {
   id: string;
@@ -22,236 +23,196 @@ interface InternApplication {
   id: string;
   internId: string;
   name: string;
+  email: string;
+  phone: string;
+  course: string;
+  institute: string;
   department: string;
+  startDate: string;
+  endDate: string;
   status: 'Approved';
 }
 
 const DepartmentsMentors: React.FC = () => {
   const [activeTab, setActiveTab] = useState('assign');
-  const [mentors, setMentors] = useState<Mentor[]>([
-    {
-      id: '1',
-      name: 'Dr. Rajesh Kumar',
-      department: 'Engineering',
-      email: 'rajesh.kumar@iocl.in',
-      phone: '9876543210',
-      availability: 'Available',
-      experience: '15 years',
-      currentInterns: 2,
-      maxCapacity: 4,
-      internDurations: [
-        { internName: 'Rahul Sharma', startDate: '2025-01-15', endDate: '2025-03-15' },
-        { internName: 'Neha Gupta', startDate: '2025-01-10', endDate: '2025-03-10' }
-      ]
-    },
-    {
-      id: '2',
-      name: 'Ms. Priya Sharma',
-      department: 'Human Resources',
-      email: 'priya.sharma@iocl.in',
-      phone: '9876543211',
-      availability: 'Busy',
-      experience: '12 years',
-      currentInterns: 3,
-      maxCapacity: 3,
-      internDurations: [
-        { internName: 'Amit Singh', startDate: '2025-01-05', endDate: '2025-03-05' },
-        { internName: 'Kavya Patel', startDate: '2025-01-12', endDate: '2025-03-12' },
-        { internName: 'Ravi Kumar', startDate: '2025-01-20', endDate: '2025-03-20' }
-      ]
-    },
-    {
-      id: '3',
-      name: 'Mr. Amit Patel',
-      department: 'Information Technology',
-      email: 'amit.patel@iocl.in',
-      phone: '9876543212',
-      availability: 'Available',
-      experience: '10 years',
-      currentInterns: 1,
-      maxCapacity: 5,
-      internDurations: [
-        { internName: 'Priya Patel', startDate: '2025-01-08', endDate: '2025-03-08' }
-      ]
-    },
-    {
-      id: '4',
-      name: 'Dr. Sunita Verma',
-      department: 'Engineering',
-      email: 'sunita.verma@iocl.in',
-      phone: '9876543213',
-      availability: 'Available',
-      experience: '18 years',
-      currentInterns: 0,
-      maxCapacity: 3,
-      internDurations: []
-    },
-    {
-      id: '5',
-      name: 'Mr. Vikram Singh',
-      department: 'Information Technology',
-      email: 'vikram.singh@iocl.in',
-      phone: '9876543214',
-      availability: 'Available',
-      experience: '8 years',
-      currentInterns: 2,
-      maxCapacity: 4,
-      internDurations: [
-        { internName: 'Ankit Sharma', startDate: '2025-01-01', endDate: '2025-03-01' },
-        { internName: 'Pooja Gupta', startDate: '2025-01-15', endDate: '2025-03-15' }
-      ]
-    }
-  ]);
+  const [mentors, setMentors] = useState<Mentor[]>([]);
+  const [approvedInterns, setApprovedInterns] = useState<InternApplication[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const [approvedInterns, setApprovedInterns] = useState<InternApplication[]>([
-    {
-      id: '1',
-      internId: 'IOCL-123456',
-      name: 'Rahul Sharma',
-      department: 'Engineering',
-      status: 'Approved'
-    },
-    {
-      id: '2',
-      internId: 'IOCL-123457',
-      name: 'Priya Patel',
-      department: 'Information Technology',
-      status: 'Approved'
-    },
-    {
-      id: '3',
-      internId: 'IOCL-123458',
-      name: 'Amit Singh',
-      department: 'Human Resources',
-      status: 'Approved'
-    },
-    {
-      id: '4',
-      internId: 'IOCL-123459',
-      name: 'Neha Gupta',
-      department: 'Engineering',
-      status: 'Approved'
-    }
-  ]);
+  // Fetch data on component mount
+  useEffect(() => {
+    fetchData();
+  }, []);
 
-  const departments = [
-    'Human Resources',
-    'Information Technology',
-    'Marketing',
-    'Finance',
-    'Operations',
-    'Engineering',
-    'Research & Development',
-    'Quality Assurance',
-    'Pipelines Division',
-    'Refineries',
-  ];
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      
+      // Fetch mentors and approved interns in parallel
+      const [mentorsResponse, internsResponse] = await Promise.all([
+        mentorAPI.getMentors(),
+        internAPI.getInterns({ status: 'APPROVED' })
+      ]);
+
+      if (mentorsResponse.success && mentorsResponse.data) {
+        const availabilityMap: Record<string, 'Available' | 'Busy' | 'Unavailable'> = {
+          AVAILABLE: 'Available',
+          BUSY: 'Busy',
+          UNAVAILABLE: 'Unavailable',
+        };
+
+        // Transform mentor data safely
+        const sourceMentors: any[] = Array.isArray(mentorsResponse.data) ? mentorsResponse.data : [];
+        const transformedMentors: Mentor[] = sourceMentors
+          .filter(Boolean)
+          .map((mentor: any) => ({
+            id: String(mentor._id || mentor.id || ''),
+            name: String(mentor.name || ''),
+            department: String(mentor.department || ''),
+            email: String(mentor.email || ''),
+            phone: String(mentor.phone || ''),
+            availability: availabilityMap[String(mentor.availability)] || 'Available',
+            experience: String(mentor.experience || ''),
+            currentInterns: Number(mentor.currentInterns ?? 0),
+            maxCapacity: Number(mentor.maxCapacity ?? 3),
+            internDurations: Array.isArray(mentor.assignments)
+              ? mentor.assignments
+                  .filter((a: any) => a && a.intern)
+                  .map((assignment: any) => ({
+                    internName: String(assignment.intern?.name || 'Unknown'),
+                    startDate: assignment.intern?.startDate
+                      ? new Date(assignment.intern.startDate).toISOString().split('T')[0]
+                      : '',
+                    endDate: assignment.intern?.endDate
+                      ? new Date(assignment.intern.endDate).toISOString().split('T')[0]
+                      : '',
+                  }))
+              : [],
+          }));
+        setMentors(transformedMentors);
+      }
+
+      if (internsResponse.success && internsResponse.data) {
+        // Backend returns { interns, pagination }
+        const internsPayload: any[] = Array.isArray(internsResponse.data)
+          ? internsResponse.data
+          : (internsResponse.data as any)?.interns || [];
+
+        const transformedInterns: InternApplication[] = internsPayload
+          .filter(Boolean)
+          .map((intern: any) => ({
+            id: String(intern._id || intern.id || ''),
+            internId: String(intern.internId || ''),
+            name: String(intern.name || ''),
+            email: String(intern.email || ''),
+            phone: String(intern.phone || ''),
+            course: String(intern.course || ''),
+            institute: String(intern.institute || ''),
+            department: String(intern.department || ''),
+            startDate: String(intern.startDate || ''),
+            endDate: String(intern.endDate || ''),
+            status: 'Approved' as const,
+          }));
+        setApprovedInterns(transformedInterns);
+      }
+    } catch (err: any) {
+      console.error('Error fetching data:', err);
+      setError(err.message || 'Failed to fetch data');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const [assignForm, setAssignForm] = useState({
     internId: '',
     department: '',
-    mentor: '',
+    college: '',
+    startDate: '',
+    endDate: '',
   });
 
-  const [updateForm, setUpdateForm] = useState({
-    name: '',
-    department: '',
-    email: '',
-    phone: '',
-    availability: 'Available' as const,
-    experience: '',
-    maxCapacity: 3,
-  });
-
-  const [searchTerm, setSearchTerm] = useState('');
-
-  const handleAssignSubmit = (e: React.FormEvent) => {
+  const handleAssignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (assignForm.internId && assignForm.department && assignForm.mentor) {
-      // Update mentor's current intern count
-      setMentors(prev => prev.map(mentor => {
-        if (mentor.name === assignForm.mentor) {
-          const selectedIntern = approvedInterns.find(intern => intern.internId === assignForm.internId);
-          return {
-            ...mentor,
-            currentInterns: mentor.currentInterns + 1,
-            internDurations: [
-              ...mentor.internDurations,
-              {
-                internName: selectedIntern?.name || 'Unknown',
-                startDate: '2025-01-20',
-                endDate: '2025-03-20'
-              }
-            ]
-          };
+    if (assignForm.internId && assignForm.department) {
+      try {
+        const selectedIntern = approvedInterns.find(intern => intern.internId === assignForm.internId);
+        if (!selectedIntern) {
+          alert('Selected intern not found. Please try again.');
+          return;
         }
-        return mentor;
-      }));
 
-      alert(`Mentor assigned successfully!\nIntern: ${approvedInterns.find(i => i.internId === assignForm.internId)?.name}\nMentor: ${assignForm.mentor}`);
-      setAssignForm({ internId: '', department: '', mentor: '' });
+        const token = localStorage.getItem('token');
+        if (!token) {
+          alert('Authentication token not found. Please log in again.');
+          return;
+        }
+
+        // Get request notes from user
+        const requestNotes = prompt('Please provide any additional notes for the HOD (optional):') || '';
+
+        const requestData = {
+          internId: selectedIntern.internId,
+          internName: selectedIntern.name,
+          internEmail: selectedIntern.email || 'no-email@example.com',
+          internPhone: selectedIntern.phone || 'N/A',
+          course: selectedIntern.course || 'N/A',
+          institute: selectedIntern.institute || 'N/A',
+          college: assignForm.college,
+          department: assignForm.department,
+          startDate: assignForm.startDate,
+          endDate: assignForm.endDate,
+          requestNotes
+        };
+        
+        console.log('🔍 DEBUG: Submitting mentor request with data:', requestData);
+        console.log('🔍 DEBUG: College field value:', assignForm.college);
+
+        const response = await fetch('http://localhost:3001/api/mentor-requests', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(requestData)
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to submit mentor request: ${response.statusText}`);
+        }
+
+        const result = await response.json();
+        console.log('🔍 DEBUG: Mentor request submission response:', result);
+        
+        if (result.success) {
+          alert(`Mentor request submitted successfully!\nIntern: ${selectedIntern.name}\nDepartment: ${assignForm.department}\n\nThe request has been sent to the HOD for mentor assignment. You will receive an email notification once the mentor is assigned.`);
+          setAssignForm({ internId: '', department: '', college: '', startDate: '', endDate: '' });
+        } else {
+          throw new Error(result.message || 'Failed to submit mentor request');
+        }
+      } catch (error) {
+        console.error('Error submitting mentor request:', error);
+        alert(error instanceof Error ? error.message : 'Failed to submit mentor request. Please try again.');
+      }
     }
   };
 
-  const handleUpdateSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (updateForm.name && updateForm.department && updateForm.email) {
-      const newMentor: Mentor = {
-        id: Date.now().toString(),
-        name: updateForm.name,
-        department: updateForm.department,
-        email: updateForm.email,
-        phone: updateForm.phone,
-        availability: updateForm.availability,
-        experience: updateForm.experience,
-        currentInterns: 0,
-        maxCapacity: updateForm.maxCapacity,
-        internDurations: [],
-      };
-      setMentors(prev => [...prev, newMentor]);
-      setUpdateForm({
-        name: '',
-        department: '',
-        email: '',
-        phone: '',
-        availability: 'Available',
-        experience: '',
-        maxCapacity: 3,
-      });
-      alert('Mentor added successfully!');
-    }
-  };
-
-  const handleDeleteMentor = (id: string) => {
+  const handleDeleteMentor = async (id: string) => {
     if (window.confirm('Are you sure you want to delete this mentor?')) {
-      setMentors(prev => prev.filter(mentor => mentor.id !== id));
-    }
-  };
-
-  const getDepartmentMentors = (department: string) => {
-    return mentors.filter(mentor => mentor.department === department);
-  };
-
-  const getAvailableInterns = (department: string) => {
-    return approvedInterns.filter(intern => intern.department === department);
-  };
-
-  const filteredMentors = mentors.filter(mentor =>
-    mentor.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    mentor.department.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    mentor.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
-
-  const getAvailabilityColor = (availability: string) => {
-    switch (availability) {
-      case 'Available':
-        return 'bg-green-100 text-green-800';
-      case 'Busy':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'Unavailable':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+      try {
+        const response = await mentorAPI.deleteMentor(id);
+        
+        if (response.success) {
+          setMentors(prev => prev.filter(mentor => mentor.id !== id));
+          alert('Mentor deleted successfully!');
+        } else {
+          alert('Failed to delete mentor. Please try again.');
+        }
+      } catch (error: any) {
+        console.error('Error deleting mentor:', error);
+        alert('Error deleting mentor: ' + error.message);
+      }
     }
   };
 
@@ -274,28 +235,38 @@ const DepartmentsMentors: React.FC = () => {
             }`}
           >
             <UserPlus className="h-4 w-4" />
-            <span>Assign Mentors</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('update')}
-            className={`flex items-center space-x-2 px-4 py-2 rounded-md text-sm font-medium transition-colors duration-200 ${
-              activeTab === 'update'
-                ? 'bg-blue-600 text-white'
-                : 'text-gray-600 hover:text-gray-800'
-            }`}
-          >
-            <Edit3 className="h-4 w-4" />
-            <span>Update Mentors</span>
+            <span>Request Mentors</span>
           </button>
         </div>
 
+        {/* Loading State */}
+        {loading && (
+          <div className="text-center py-8">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading data...</p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {error && (
+          <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-lg mb-6">
+            <p className="text-red-700">{error}</p>
+            <button 
+              onClick={fetchData}
+              className="mt-2 px-4 py-2 bg-red-600 text-white rounded-md hover:bg-red-700 transition-colors"
+            >
+              Retry
+            </button>
+          </div>
+        )}
+
         {/* Assign Mentors Tab */}
-        {activeTab === 'assign' && (
+        {!loading && !error && activeTab === 'assign' && (
           <div className="space-y-6">
             <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-lg">
-              <h3 className="text-lg font-semibold text-blue-800 mb-2">Assign Mentors</h3>
+              <h3 className="text-lg font-semibold text-blue-800 mb-2">Request Mentor Assignment</h3>
               <p className="text-blue-700">
-                Select an approved intern and assign them to an available mentor based on their department and workload.
+                Select an approved intern and request mentor assignment. The request will be sent to the HOD for approval.
               </p>
             </div>
 
@@ -312,8 +283,7 @@ const DepartmentsMentors: React.FC = () => {
                       setAssignForm(prev => ({ 
                         ...prev, 
                         internId: e.target.value,
-                        department: selectedIntern?.department || '',
-                        mentor: ''
+                        department: selectedIntern?.department || ''
                       }));
                     }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -340,315 +310,102 @@ const DepartmentsMentors: React.FC = () => {
                     disabled
                   />
                 </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    College/University <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={assignForm.college}
+                    onChange={(e) => setAssignForm(prev => ({ ...prev, college: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Enter college/university name"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Start Date <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={assignForm.startDate}
+                    onChange={(e) => setAssignForm(prev => ({ ...prev, startDate: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    End Date <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={assignForm.endDate}
+                    onChange={(e) => setAssignForm(prev => ({ ...prev, endDate: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    required
+                  />
+                </div>
               </div>
 
               {assignForm.department && (
-                <div className="bg-gray-50 rounded-lg p-6">
-                  <h4 className="font-semibold text-gray-700 mb-4 flex items-center">
+                <div className="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-lg">
+                  <h4 className="font-semibold text-blue-800 mb-2 flex items-center">
                     <Users className="h-5 w-5 mr-2" />
-                    Available Mentors in {assignForm.department} Department
+                    Intern Information & Mentor Assignment Process
                   </h4>
-                  <div className="space-y-4">
-                    {getDepartmentMentors(assignForm.department).map(mentor => (
-                      <div 
-                        key={mentor.id} 
-                        className={`bg-white p-6 rounded-lg border-2 cursor-pointer transition-all duration-200 hover:shadow-md ${
-                          assignForm.mentor === mentor.name 
-                            ? 'border-blue-500 bg-blue-50 shadow-md' 
-                            : 'border-gray-200 hover:border-gray-300'
-                        }`}
-                        onClick={() => setAssignForm(prev => ({ ...prev, mentor: mentor.name }))}
-                      >
-                        <div className="flex items-start justify-between mb-4">
+                  <div className="text-blue-700 space-y-2">
+                    {assignForm.internId && (
+                      <div className="mb-4 p-3 bg-blue-100 rounded-lg">
+                        <h5 className="font-semibold mb-2">Intern's Preferred Dates:</h5>
+                        <div className="grid grid-cols-2 gap-4 text-sm">
                           <div>
-                            <h5 className="text-lg font-semibold text-gray-800 mb-1">{mentor.name}</h5>
-                            <p className="text-sm text-gray-600 mb-2">{mentor.email}</p>
-                            <div className="flex items-center space-x-4 text-sm text-gray-600">
-                              <span><strong>Experience:</strong> {mentor.experience}</span>
-                              <span><strong>Phone:</strong> {mentor.phone}</span>
-                            </div>
+                            <span className="font-medium">Preferred Start:</span> {approvedInterns.find(intern => intern.internId === assignForm.internId)?.startDate || 'Not specified'}
                           </div>
-                          <div className="flex flex-col items-end space-y-2">
-                            <span className={`px-3 py-1 text-xs rounded-full ${getAvailabilityColor(mentor.availability)}`}>
-                              {mentor.availability}
-                            </span>
-                            <span className={`px-3 py-1 text-xs rounded-full ${
-                              mentor.currentInterns < mentor.maxCapacity 
-                                ? 'bg-green-100 text-green-800' 
-                                : 'bg-red-100 text-red-800'
-                            }`}>
-                              {mentor.currentInterns}/{mentor.maxCapacity} Interns
-                            </span>
+                          <div>
+                            <span className="font-medium">Preferred End:</span> {approvedInterns.find(intern => intern.internId === assignForm.internId)?.endDate || 'Not specified'}
                           </div>
                         </div>
-
-                        {mentor.internDurations.length > 0 && (
-                          <div className="border-t pt-4">
-                            <h6 className="font-medium text-gray-700 mb-3 flex items-center">
-                              <Clock className="h-4 w-4 mr-2" />
-                              Current Intern Assignments
-                            </h6>
-                            <div className="grid md:grid-cols-2 gap-3">
-                              {mentor.internDurations.map((duration, index) => (
-                                <div key={index} className="bg-gray-50 p-3 rounded-md">
-                                  <div className="flex items-center space-x-2 mb-1">
-                                    <User className="h-4 w-4 text-gray-500" />
-                                    <span className="font-medium text-gray-800">{duration.internName}</span>
-                                  </div>
-                                  <p className="text-xs text-gray-600">
-                                    {duration.startDate} to {duration.endDate}
-                                  </p>
-                                </div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
-
-                        {mentor.currentInterns >= mentor.maxCapacity && (
-                          <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-md">
-                            <p className="text-sm text-red-700 font-medium">
-                              ⚠️ This mentor has reached maximum capacity
-                            </p>
-                          </div>
-                        )}
+                        <p className="text-xs mt-2 text-blue-600">
+                          <strong>Note:</strong> The dates you select below will be the final assigned dates for the internship.
+                        </p>
                       </div>
-                    ))}
+                    )}
+                    <p className="text-sm">
+                      <strong>Step 1:</strong> L&D team submits mentor request to HOD
+                    </p>
+                    <p className="text-sm">
+                      <strong>Step 2:</strong> HOD receives email notification about the request
+                    </p>
+                    <p className="text-sm">
+                      <strong>Step 3:</strong> HOD reviews department mentors and assigns appropriate mentor
+                    </p>
+                    <p className="text-sm">
+                      <strong>Step 4:</strong> L&D team gets notification and sends approval letter to intern
+                    </p>
                   </div>
-                  {getDepartmentMentors(assignForm.department).length === 0 && (
-                    <div className="text-center py-8">
-                      <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                      <p className="text-gray-500">No mentors available in this department.</p>
-                    </div>
-                  )}
                 </div>
               )}
 
               <div className="flex justify-end">
                 <button
                   type="submit"
-                  disabled={!assignForm.mentor || mentors.find(m => m.name === assignForm.mentor)?.currentInterns >= mentors.find(m => m.name === assignForm.mentor)?.maxCapacity}
+                  disabled={!assignForm.internId || !assignForm.department || !assignForm.college || !assignForm.startDate || !assignForm.endDate}
                   className={`flex items-center space-x-2 px-6 py-3 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200 ${
-                    assignForm.mentor && mentors.find(m => m.name === assignForm.mentor)?.currentInterns < mentors.find(m => m.name === assignForm.mentor)?.maxCapacity
+                    assignForm.internId && assignForm.department && assignForm.college && assignForm.startDate && assignForm.endDate
                       ? 'bg-blue-600 text-white hover:bg-blue-700'
                       : 'bg-gray-400 text-gray-200 cursor-not-allowed'
                   }`}
                 >
                   <UserPlus className="h-4 w-4" />
-                  <span>Assign Mentor</span>
+                  <span>Submit Mentor Request to HOD</span>
                 </button>
               </div>
             </form>
-          </div>
-        )}
-
-        {/* Update Mentors Tab */}
-        {activeTab === 'update' && (
-          <div className="space-y-6">
-            <div className="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-lg">
-              <h3 className="text-lg font-semibold text-orange-800 mb-2">Update Mentors</h3>
-              <p className="text-orange-700">
-                Add new mentors or update existing mentor information. To be filled by Department HOD.
-              </p>
-            </div>
-
-            {/* Add New Mentor Form */}
-            <form onSubmit={handleUpdateSubmit} className="bg-gray-50 rounded-lg p-6">
-              <h4 className="text-lg font-semibold text-gray-700 mb-4">Add New Mentor</h4>
-              <div className="grid md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Name <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={updateForm.name}
-                    onChange={(e) => setUpdateForm(prev => ({ ...prev, name: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter mentor name"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Department <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={updateForm.department}
-                    onChange={(e) => setUpdateForm(prev => ({ ...prev, department: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    required
-                  >
-                    <option value="">Select Department</option>
-                    {departments.map(dept => (
-                      <option key={dept} value={dept}>{dept}</option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Email <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="email"
-                    value={updateForm.email}
-                    onChange={(e) => setUpdateForm(prev => ({ ...prev, email: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter email address"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Phone Number
-                  </label>
-                  <input
-                    type="tel"
-                    value={updateForm.phone}
-                    onChange={(e) => setUpdateForm(prev => ({ ...prev, phone: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Enter phone number"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Availability Status
-                  </label>
-                  <select
-                    value={updateForm.availability}
-                    onChange={(e) => setUpdateForm(prev => ({ ...prev, availability: e.target.value as 'Available' | 'Busy' | 'Unavailable' }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  >
-                    <option value="Available">Available</option>
-                    <option value="Busy">Busy</option>
-                    <option value="Unavailable">Unavailable</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Experience
-                  </label>
-                  <input
-                    type="text"
-                    value={updateForm.experience}
-                    onChange={(e) => setUpdateForm(prev => ({ ...prev, experience: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="e.g., 10 years"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Maximum Intern Capacity
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    max="10"
-                    value={updateForm.maxCapacity}
-                    onChange={(e) => setUpdateForm(prev => ({ ...prev, maxCapacity: parseInt(e.target.value) }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="e.g., 3"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end mt-4">
-                <button
-                  type="submit"
-                  className="flex items-center space-x-2 px-6 py-3 bg-blue-600 text-white rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors duration-200"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Add Mentor</span>
-                </button>
-              </div>
-            </form>
-
-            {/* Existing Mentors List */}
-            <div>
-              <div className="flex items-center justify-between mb-4">
-                <h4 className="text-lg font-semibold text-gray-700">Current Mentors</h4>
-                <div className="relative">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Search mentors..."
-                  />
-                </div>
-              </div>
-
-              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredMentors.map(mentor => (
-                  <div key={mentor.id} className="bg-white border rounded-lg p-6 hover:shadow-md transition-shadow duration-200">
-                    <div className="flex items-start justify-between mb-4">
-                      <div className="flex-1">
-                        <h5 className="font-semibold text-gray-800 mb-1">{mentor.name}</h5>
-                        <p className="text-sm text-gray-600 mb-2">{mentor.department}</p>
-                        <p className="text-sm text-gray-600 mb-1">{mentor.email}</p>
-                        <p className="text-sm text-gray-600">{mentor.phone}</p>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteMentor(mentor.id)}
-                        className="text-red-500 hover:text-red-700 p-1"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                    
-                    <div className="space-y-2 mb-4">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Experience:</span>
-                        <span className="text-sm font-medium">{mentor.experience}</span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Capacity:</span>
-                        <span className={`text-sm font-medium px-2 py-1 rounded-full ${
-                          mentor.currentInterns < mentor.maxCapacity 
-                            ? 'bg-green-100 text-green-800'
-                            : 'bg-red-100 text-red-800'
-                        }`}>
-                          {mentor.currentInterns}/{mentor.maxCapacity}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Status:</span>
-                        <span className={`text-sm px-2 py-1 rounded-full ${getAvailabilityColor(mentor.availability)}`}>
-                          {mentor.availability}
-                        </span>
-                      </div>
-                    </div>
-
-                    {mentor.internDurations.length > 0 && (
-                      <div className="border-t pt-4">
-                        <h6 className="text-sm font-medium text-gray-700 mb-2">Current Interns:</h6>
-                        <div className="space-y-2">
-                          {mentor.internDurations.map((duration, index) => (
-                            <div key={index} className="bg-gray-50 p-2 rounded text-xs">
-                              <p className="font-medium text-gray-800">{duration.internName}</p>
-                              <p className="text-gray-600">{duration.startDate} to {duration.endDate}</p>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-
-              {filteredMentors.length === 0 && (
-                <div className="text-center py-8">
-                  <Users className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                  <p className="text-gray-600">No mentors found matching your criteria.</p>
-                </div>
-              )}
-            </div>
           </div>
         )}
       </div>
