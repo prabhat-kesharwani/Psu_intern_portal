@@ -48,6 +48,12 @@ import ldTeamRoutes from './routes/ldTeam';
 import mentorRequestRoutes from './routes/mentorRequests';
 import nocRequestRoutes from './routes/nocRequests';
 import emailRoutes from './routes/email';
+import chatbotRoutes from "./routes/chatbot";
+
+// adding this ***************
+import resumeAnalysisRoutes from "./routes/resumeAnalysis";
+
+
 
 // Create Express app
 const app = express();
@@ -150,6 +156,10 @@ app.get('/uploads/projects/:filename', (req, res) => {
 });
 
 // API routes
+
+//** Adding this route for resume analysis******
+app.use("/api/resume-analysis", resumeAnalysisRoutes);
+
 app.use('/api/auth', authRoutes);
 app.use('/api/interns', internRoutes);
 app.use('/api/applications', applicationRoutes);
@@ -165,6 +175,7 @@ app.use('/api/ld-team', ldTeamRoutes);
 app.use('/api/mentor-requests', mentorRequestRoutes);
 app.use('/api/noc-requests', nocRequestRoutes);
 app.use('/api/email', emailRoutes);
+app.use("/api/chatbot", chatbotRoutes);
 
 // Handle preflight requests for uploads
 app.options('/uploads/*', cors({

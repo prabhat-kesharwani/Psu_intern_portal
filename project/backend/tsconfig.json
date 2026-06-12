@@ -7,7 +7,10 @@
     "strict": true,                           // Enable strict type-checking
     "esModuleInterop": true,                  // Allows for better compatibility between module types
     "skipLibCheck": true,                     // Skip type checking of declaration files
-    "forceConsistentCasingInFileNames": true
+    "forceConsistentCasingInFileNames": true,
+    // adding this resume *************
+    
+    "allowSyntheticDefaultImports": true
   },
   "include": ["src//*"],                    // Tell the compiler to include all files in the 'src' folder
   "exclude": ["node_modules", "/*.spec.ts"] // Exclude node_modules from compilation

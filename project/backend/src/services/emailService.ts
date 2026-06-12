@@ -172,7 +172,7 @@ export class EmailService {
         <div class="certificate-border">
           <div class="letterhead">
             <img src="${logoBase64}" alt="IOCL Logo" style="width: 250px; height: auto; margin-bottom: 20px;">
-            <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+            <div class="company-name">Public Sector Undertakings</div>
             <div class="company-subtitle">Pipelines Division, Noida</div>
           </div>
           
@@ -187,7 +187,7 @@ export class EmailService {
           </div>
           
           <div class="subject">
-            Sub: Approval for Industrial Internship
+            Sub: Approval for  Internship
           </div>
           
           <div style="margin-bottom: 20px; font-size: 16px;">
@@ -195,9 +195,9 @@ export class EmailService {
           </div>
           
           <div class="content">
-            We are pleased to inform you that IndianOil Management has accorded the approval for 
+            We are pleased to inform you that PSU Management has accorded the approval for 
             <strong>Mr./Ms. ${data.internName}</strong>, to undertake industrial internship from 
-            <strong>${data.startDate}</strong> to <strong>${data.endDate}</strong> at Indian Oil Corporation Ltd., 
+            <strong>${data.startDate}</strong> to <strong>${data.endDate}</strong> at Public Sector Undertakings, 
             Pipelines Division, Noida. During the internship, the student will be assigned a Project 
             under the <strong>${data.department}</strong> Department, subject to the following conditions:
           </div>
@@ -213,7 +213,7 @@ export class EmailService {
             <li>That the student shall not be allowed to include / write anything in study report, which is detrimental to the interest of the Corporation.</li>
             <li>That the student concerned should bear all type of expenses related to his/her project.</li>
             <li>If, at any stage, it is found that student is indulging in activities, which are detrimental to the interest of the Corporation, the student shall not be allowed to continue with his/her training.</li>
-            <li>Copyright in any document whether in form of project report, research document or otherwise, developed by the Intern during period of his/her internship and connected to his/her internship with IOCL shall be owned exclusively by IOCL and IOCL shall be free to use the same in any manner whatsoever. However, Intern shall have a right to use the same for non-commercial academic purposes.</li>
+            <li>Copyright in any document whether in form of project report, research document or otherwise, developed by the Intern during period of his/her internship and connected to his/her internship with PSU shall be owned exclusively by PSU and PSU shall be free to use the same in any manner whatsoever. However, Intern shall have a right to use the same for non-commercial academic purposes.</li>
           </ul>
           
           <div class="content">
@@ -268,7 +268,7 @@ export class EmailService {
     try {
       logger.info(`EmailService: Starting to send completion certificate to ${data.internEmail}`);
       
-      const subject = `Industrial Internship Completion Certificate - ${data.internName} (${data.internId})`;
+      const subject = ` Internship Completion Certificate - ${data.internName} (${data.internId})`;
       
       // Use provided images if available, otherwise fall back to generated SVG placeholders
       let logoBase64: string;
@@ -389,7 +389,7 @@ export class EmailService {
         <div class="certificate-border">
           <div class="letterhead">
             <img src="${logoBase64}" alt="IOCL Logo" style="width: 250px; height: auto; margin-bottom: 20px;">
-            <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+            <div class="company-name">PUBLIC SECTOR UNDERTAKINGS</div>
             <div class="company-subtitle">Pipelines Division, Noida</div>
           </div>
           
@@ -399,11 +399,11 @@ export class EmailService {
               </div>
           
           <div class="certificate-title">
-            Industrial Internship Completion Certificate
+             Internship Completion Certificate
           </div>
           
           <div class="certificate-text">
-            This is to certify that the below student has completed the Industrial Internship Project for the period from <strong>${new Date(data.startDate).toLocaleDateString('en-IN')}</strong> to <strong>${new Date(data.endDate).toLocaleDateString('en-IN')}</strong>.
+            This is to certify that the below student has completed the  Internship Project for the period from <strong>${new Date(data.startDate).toLocaleDateString('en-IN')}</strong> to <strong>${new Date(data.endDate).toLocaleDateString('en-IN')}</strong>.
           </div>
           
           <table class="details-table">
@@ -433,7 +433,7 @@ export class EmailService {
             </tr>
             <tr>
               <th>Email Id</th>
-              <td>Kantk@indianoil.in</td>
+              <td>Kantk@psu.in</td>
             </tr>
             <tr>
               <th>Contact No</th>
@@ -884,8 +884,8 @@ export class EmailService {
             </div>
             
             <div class="footer">
-              <p>Best regards,<br>L&D Team<br>Indian Oil Corporation Limited</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>Best regards,<br>L&D Team<br>Public Sector Undertakings</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -1049,8 +1049,8 @@ export class EmailService {
             </div>
             
             <div class="footer">
-              <p>Best regards,<br>HOD Team<br>Indian Oil Corporation Limited</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>Best regards,<br>HOD Team<br>Public Sector Undertakings</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -1197,8 +1197,8 @@ export class EmailService {
             </div>
             
             <div class="footer">
-              <p>Best regards,<br>HOD Team<br>Indian Oil Corporation Limited</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>Best regards,<br>HOD Team<br>Public Sector Undertakings</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -1342,7 +1342,7 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">Mentor Assignment Notification</div>
             </div>
             
@@ -1409,7 +1409,7 @@ export class EmailService {
             
             <div class="footer">
               <p>Best regards,<br><strong>${hodName}</strong><br>HOD - ${department}<br>${hodEmail}</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -1520,14 +1520,14 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">Internship Completion Letter</div>
             </div>
             
             <div class="content">
               <p>Dear <strong>${data.internName}</strong>,</p>
               
-              <p>Congratulations! You have successfully completed your internship at Indian Oil Corporation Limited.</p>
+              <p>Congratulations! You have successfully completed your internship at Public Sector Undertakings.</p>
               
               <div class="details-box">
                 <div class="detail-item">
@@ -1566,8 +1566,8 @@ export class EmailService {
             </div>
             
             <div class="footer">
-              <p>Best regards,<br>L&D Department<br>Indian Oil Corporation Limited</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>Best regards,<br>L&D Department<br>Public Sector Undertakings</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -1680,12 +1680,12 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div style="color: #F97316; font-weight: 600;">Internship Portal</div>
             </div>
             
             <div class="welcome">
-              Welcome to the IOCL Internship Portal, <strong>${data.internName}</strong>!
+              Welcome to the PSU Internship Portal, <strong>${data.internName}</strong>!
             </div>
             
             <p>Your application has been successfully submitted and your account has been created. Here are your login credentials:</p>
@@ -1716,7 +1716,7 @@ export class EmailService {
             
             <div class="footer">
               <p>If you have any questions, please contact the L&D department.</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -1838,14 +1838,14 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">Password Reset Request</div>
             </div>
             
             <div class="content">
               <p>Dear <strong>${internName}</strong>,</p>
               
-              <p>We received a request to reset your password for your IOCL Internship Portal account.</p>
+              <p>We received a request to reset your password for your PSU Internship Portal account.</p>
               
               <div class="important">
                 <h3>⚠️ Security Notice</h3>
@@ -1873,8 +1873,8 @@ export class EmailService {
             </div>
             
             <div class="footer">
-              <p>Best regards,<br>L&D Team<br>Indian Oil Corporation Limited</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>Best regards,<br>L&D Team<br>Public Sector Undertakings</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -1984,7 +1984,7 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">Password Reset Successful</div>
             </div>
             
@@ -2012,8 +2012,8 @@ export class EmailService {
             </div>
             
             <div class="footer">
-              <p>Best regards,<br>L&D Team<br>Indian Oil Corporation Limited</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>Best regards,<br>L&D Team<br>Public Sector Undertakings</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -2146,7 +2146,7 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">Task Assignment Notification</div>
             </div>
             
@@ -2194,7 +2194,7 @@ export class EmailService {
             
             <div class="footer">
               <p>Best regards,<br><strong>${mentorName}</strong><br>Mentor<br>${mentorEmail}</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -2330,7 +2330,7 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">Meeting Notification</div>
             </div>
             
@@ -2392,7 +2392,7 @@ export class EmailService {
             
             <div class="footer">
               <p>Best regards,<br><strong>${mentorName}</strong><br>Mentor<br>${mentorEmail}</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -2512,7 +2512,7 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">Task Completion Notification</div>
             </div>
             
@@ -2559,8 +2559,8 @@ export class EmailService {
             </div>
             
             <div class="footer">
-              <p>Best regards,<br>L&D Team<br>Indian Oil Corporation Limited</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>Best regards,<br>L&D Team<br>Public Sector Undertakings</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -2679,7 +2679,7 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">Project Submission Notification</div>
             </div>
             
@@ -2723,8 +2723,8 @@ export class EmailService {
             </div>
             
             <div class="footer">
-              <p>Best regards,<br>L&D Team<br>Indian Oil Corporation Limited</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>Best regards,<br>L&D Team<br>Public Sector Undertakings</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>
@@ -2856,7 +2856,7 @@ export class EmailService {
         <body>
           <div class="container">
             <div class="header">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">Public Sector Undertakings</div>
               <div class="subtitle">NOC Request & Completion Certificate Notification</div>
             </div>
             
@@ -2917,7 +2917,7 @@ export class EmailService {
             
             <div class="footer">
               <p>Best regards,<br>Mentor: ${mentorName}<br>${mentorEmail}</p>
-              <p>© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+              <p>© 2026 Public Sector Undertakings. All rights reserved.</p>
             </div>
           </div>
         </body>

@@ -328,7 +328,7 @@ const TrackApplication: React.FC<TrackApplicationProps> = ({ user }) => {
             <div class="certificate-border">
               <div class="letterhead">
                                 <img src="${logoDataUrl || '/iocl-intern-portal/logo iocl.gif'}" alt="IOCL Logo" style="width: 250px; height: auto; margin-bottom: 20px;" onerror="console.log('❌ Logo image error in HTML')" onload="console.log('✅ Logo image loaded in HTML')">
-                <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+                <div class="company-name">PUBLIC SECTOR UNDERTAKINGS</div>
                 <div class="company-subtitle">Pipelines Division, Noida</div>
               </div>
               
@@ -347,9 +347,9 @@ const TrackApplication: React.FC<TrackApplicationProps> = ({ user }) => {
               </div>
               
               <div class="content">
-                We are pleased to inform you that IndianOil Management has accorded the approval for 
-                <strong>Mr./Ms. ${application.name}</strong>, to undertake industrial internship from 
-                <strong>${startDate ? new Date(startDate).toLocaleDateString('en-IN') : '[Start Date]'}</strong> to <strong>${endDate ? new Date(endDate).toLocaleDateString('en-IN') : '[End Date]'}</strong> at Indian Oil Corporation Ltd., 
+                We are pleased to inform you that PSU Management has accorded the approval for 
+                <strong>Mr./Ms. ${application.name}</strong>, to undertake  internship from 
+                <strong>${startDate ? new Date(startDate).toLocaleDateString('en-IN') : '[Start Date]'}</strong> to <strong>${endDate ? new Date(endDate).toLocaleDateString('en-IN') : '[End Date]'}</strong> at Public Sector Undertakings, 
                 Pipelines Division, Noida. During the internship, the student will be assigned a Project 
                 under the <strong>${application.department}</strong> Department, subject to the following conditions:
               </div>
@@ -365,7 +365,7 @@ const TrackApplication: React.FC<TrackApplicationProps> = ({ user }) => {
                 <li>That the student shall not be allowed to include / write anything in study report, which is detrimental to the interest of the Corporation.</li>
                 <li>That the student concerned should bear all type of expenses related to his/her project.</li>
                 <li>If, at any stage, it is found that student is indulging in activities, which are detrimental to the interest of the Corporation, the student shall not be allowed to continue with his/her training.</li>
-                <li>Copyright in any document whether in form of project report, research document or otherwise, developed by the Intern during period of his/her internship and connected to his/her internship with IOCL shall be owned exclusively by IOCL and IOCL shall be free to use the same in any manner whatsoever. However, Intern shall have a right to use the same for non-commercial academic purposes.</li>
+                <li>Copyright in any document whether in form of project report, research document or otherwise, developed by the Intern during period of his/her internship and connected to his/her internship with PSU shall be owned exclusively by PSU and PSU shall be free to use the same in any manner whatsoever. However, Intern shall have a right to use the same for non-commercial academic purposes.</li>
               </ul>
               
               <div class="content">
@@ -627,7 +627,7 @@ const TrackApplication: React.FC<TrackApplicationProps> = ({ user }) => {
           <div class="certificate-border">
             <div class="letterhead">
                 <img src="${logoDataUrl}" alt="IOCL Logo" style="width: 250px; height: auto; margin-bottom: 20px;">
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="company-name">PUBLIC SECTOR UNDERTAKINGS</div>
               <div class="company-subtitle">Pipelines Division, Noida</div>
             </div>
             
@@ -642,7 +642,7 @@ const TrackApplication: React.FC<TrackApplicationProps> = ({ user }) => {
             </div>
             
             <div class="subject">
-              Sub: Approval for Industrial Internship
+              Sub: Approval for  Internship
             </div>
             
             <div style="margin-bottom: 20px; font-size: 16px;">
@@ -650,9 +650,9 @@ const TrackApplication: React.FC<TrackApplicationProps> = ({ user }) => {
             </div>
             
             <div class="content">
-              We are pleased to inform you that IndianOil Management has accorded the approval for 
-              <strong>Mr./Ms. ${application.name}</strong>, to undertake industrial internship from 
-                <strong>${new Date(ldDates.startDate).toLocaleDateString('en-IN')}</strong> to <strong>${new Date(ldDates.endDate).toLocaleDateString('en-IN')}</strong> at Indian Oil Corporation Ltd., 
+              We are pleased to inform you that PSU Management has accorded the approval for 
+              <strong>Mr./Ms. ${application.name}</strong>, to undertake  internship from 
+                <strong>${new Date(ldDates.startDate).toLocaleDateString('en-IN')}</strong> to <strong>${new Date(ldDates.endDate).toLocaleDateString('en-IN')}</strong> at Public Sector Undertakings, 
               Pipelines Division, Noida. During the internship, the student will be assigned a Project 
               under the <strong>${application.department}</strong> Department, subject to the following conditions:
             </div>
@@ -668,7 +668,7 @@ const TrackApplication: React.FC<TrackApplicationProps> = ({ user }) => {
               <li>That the student shall not be allowed to include / write anything in study report, which is detrimental to the interest of the Corporation.</li>
               <li>That the student concerned should bear all type of expenses related to his/her project.</li>
               <li>If, at any stage, it is found that student is indulging in activities, which are detrimental to the interest of the Corporation, the student shall not be allowed to continue with his/her training.</li>
-              <li>Copyright in any document whether in form of project report, research document or otherwise, developed by the Intern during period of his/her internship and connected to his/her internship with IOCL shall be owned exclusively by IOCL and IOCL shall be free to use the same in any manner whatsoever. However, Intern shall have a right to use the same for non-commercial academic purposes.</li>
+              <li>Copyright in any document whether in form of project report, research document or otherwise, developed by the Intern during period of his/her internship and connected to his/her internship with IOCL shall be owned exclusively by PSU and PSU shall be free to use the same in any manner whatsoever. However, Intern shall have a right to use the same for non-commercial academic purposes.</li>
             </ul>
             
             <div class="content">

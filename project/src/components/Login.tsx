@@ -124,7 +124,7 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
           <div className="flex items-center justify-center space-x-3 mb-4">
             <Building2 className="h-12 w-12 text-orange-400" />
             <div className="text-left">
-              <h1 className="text-2xl font-bold text-white">IOCL Portal</h1>
+              <h1 className="text-2xl font-bold text-white">PSU Portal</h1>
               <p className="text-blue-200 text-sm">Intern Onboarding System</p>
             </div>
           </div>
@@ -305,7 +305,7 @@ const Login: React.FC<LoginProps> = ({ onLogin, onBack }) => {
         </div>
 
         <div className="text-center mt-8">
-          <p className="text-blue-200 text-sm">© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+          <p className="text-blue-200 text-sm">© 2026 Public Sector Undertakings. All rights reserved.</p>
         </div>
       </div>
 

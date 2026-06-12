@@ -1,9 +1,9 @@
 // Application Constants
 export const APP_CONFIG = {
-  name: 'IOCL Intern Onboarding Portal',
+  name: 'PSU Intern Onboarding Portal',
   version: '1.0.0',
-  company: 'Indian Oil Corporation Limited',
-  supportEmail: 'support@iocl.in',
+  company: 'Public Sector Undertaking',
+  supportEmail: 'support@psu.in',
   helplineNumbers: {
     tollFree: '1800-2333-555',
     lpgCommercial: '1860-5991-111',

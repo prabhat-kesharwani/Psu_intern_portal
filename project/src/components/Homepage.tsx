@@ -33,7 +33,7 @@ const Homepage: React.FC<HomepageProps> = ({ user }) => {
             ? 'As a mentor, you can manage your assigned interns, assign tasks, provide feedback, review their project submissions, and refer potential interns to the program.'
             : user.role === 'hod'
             ? 'As a Head of Department, you can review mentor requests, assign mentors to interns, oversee department intern progress, and refer potential interns to the program.'
-            : 'As an IOCL employee, you can refer potential interns by filling their details in the system. Your referrals will be reviewed by the L&D team.'
+            : 'As an PSU employee, you can refer potential interns by filling their details in the system. Your referrals will be reviewed by the L&D team.'
           }
         </p>
       </div>
@@ -46,7 +46,7 @@ const Homepage: React.FC<HomepageProps> = ({ user }) => {
             <h3 className="text-lg font-semibold text-orange-800">Employee Access</h3>
           </div>
           <p className="text-orange-700 mb-4">
-            As an IOCL employee, you can refer potential interns to our program. Your role includes:
+            As an PSU employee, you can refer potential interns to our program. Your role includes:
           </p>
           <ul className="text-orange-700 space-y-2">
             <li>• Fill intern details and upload required documents</li>
@@ -223,7 +223,7 @@ const Homepage: React.FC<HomepageProps> = ({ user }) => {
           <h3 className="text-lg font-semibold text-orange-800">Access Information</h3>
         </div>
         <p className="text-orange-700">
-          <strong>Authorized Personnel:</strong> This portal is exclusively designed for IOCL employees, 
+          <strong>Authorized Personnel:</strong> This portal is exclusively designed for PSU employees, 
           with role-based access for employees and L&D team members. All activities are logged 
           and monitored for security and compliance purposes.
         </p>
@@ -253,7 +253,7 @@ const Homepage: React.FC<HomepageProps> = ({ user }) => {
             </div>
             <div className="bg-gray-50 rounded-lg p-4">
               <h3 className="font-semibold text-gray-800 mb-2">Last Updated</h3>
-              <p className="text-gray-700">16/07/2025 01:05 PM</p>
+              <p className="text-gray-700">16/03/2026 01:05 PM</p>
             </div>
           </div>
         </div>

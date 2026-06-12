@@ -30,7 +30,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
             <div className="flex items-center space-x-4">
               <Building2 className="h-10 w-10 text-orange-400" />
               <div>
-                <h1 className="text-xl font-bold">Indian Oil Corporation Limited</h1>
+                <h1 className="text-xl font-bold">PSU Intern Onboarding Portal</h1>
                 <p className="text-blue-200 text-sm">Intern Onboarding Portal</p>
               </div>
             </div>
@@ -116,17 +116,17 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div>
               <img 
-                src="https://images.pexels.com/photos/162568/oil-rig-sea-oil-production-162568.jpeg?auto=compress&cs=tinysrgb&w=600" 
+                src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTZtKe0Zoz0hGsflf8tZw7U8s3w4cSvAKoURQ&s" 
                 alt="Oil Production" 
                 className="w-full h-96 object-cover rounded-2xl shadow-xl"
               />
             </div>
             <div>
-              <h2 className="text-4xl font-bold text-gray-800 mb-6">About Indian Oil Corporation</h2>
+              <h2 className="text-4xl font-bold text-gray-800 mb-6">About Public Sector Undertaking</h2>
               <p className="text-lg text-gray-600 mb-6 leading-relaxed">
-                Indian Oil Corporation Limited (IOCL) is India's flagship national oil company, 
-                ranking among the Fortune Global 500 companies. We are committed to providing 
-                energy security to the nation and fostering sustainable development.
+                Public Sector Undertakings (PSUs) are government-owned organizations 
+                that play a crucial role in the economic development of India by operating 
+                in key sectors such as energy, infrastructure, and finance.
               </p>
               <div className="space-y-4">
                 <div className="flex items-start space-x-3">
@@ -290,9 +290,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
               </div>
               <h3 className="text-xl font-semibold text-gray-800 mb-4">Email Support</h3>
               <div className="space-y-2 text-gray-600">
-                <p>internship@iocl.in</p>
-                <p>hr@iocl.in</p>
-                <p>support@iocl.in</p>
+                <p>internship@psu.in</p>
+                <p>hr@psu.in</p>
+                <p>support@psu.in</p>
               </div>
             </div>
 
@@ -302,7 +302,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
               </div>
               <h3 className="text-xl font-semibold text-gray-800 mb-4">Head Office</h3>
               <div className="space-y-2 text-gray-600">
-                <p>Indian Oil Bhavan</p>
+                <p>Public Sector Undertaking Bhavan</p>
                 <p>G-9, Ali Yavar Jung Marg</p>
                 <p>Bandra (East), Mumbai - 400051</p>
               </div>
@@ -319,12 +319,12 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
               <div className="flex items-center space-x-3 mb-6">
                 <Building2 className="h-8 w-8 text-orange-400" />
                 <div>
-                  <h3 className="text-xl font-bold">IOCL</h3>
+                  <h3 className="text-xl font-bold">PSU</h3>
                   <p className="text-blue-200 text-sm">Energy of India</p>
                 </div>
               </div>
               <p className="text-blue-200 leading-relaxed">
-                India's flagship national oil company, committed to providing energy security 
+                India's flagship national  company, committed to providing energy security 
                 and fostering sustainable development.
               </p>
             </div>
@@ -403,7 +403,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onLoginClick }) => {
 
           <div className="border-t border-blue-800 mt-8 pt-8 text-center">
             <p className="text-blue-200">
-              © 2025 Indian Oil Corporation Limited. All rights reserved.
+              © 2026 Public Sector Undertakings. All rights reserved.
             </p>
           </div>
         </div>

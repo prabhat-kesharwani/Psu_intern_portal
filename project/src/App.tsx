@@ -16,7 +16,7 @@ import HODDashboard from './components/HODDashboard';
 import MentorRequests from './components/MentorRequests';
 import DepartmentStats from './components/DepartmentStats';
 import SendCompletionCertificates from './components/SendCompletionCertificates';
-
+import Chatbot from "./components/Chatbot";
 interface User {
   empId: string;
   role: 'employee' | 'ld_team' | 'intern' | 'mentor' | 'hod';
@@ -53,9 +53,12 @@ function App() {
   // If showing login page
   if (showLogin && !user) {
     return (
+      <>
       <AuthProvider>
         <Login onLogin={handleLogin} onBack={handleBackToHome} />
       </AuthProvider>
+        <Chatbot />
+      </>
     );
   }
 
@@ -135,7 +138,7 @@ function App() {
               <Building2 className="h-8 w-8 text-orange-400" />
               <div>
                 <h1 className="text-2xl font-bold">Intern Onboarding Portal</h1>
-                <p className="text-blue-200 text-sm">Indian Oil Corporation Limited</p>
+                <p className="text-blue-200 text-sm">PSU Intern Onboarding Portal</p>
               </div>
             </div>
             <div className="flex items-center space-x-4">
@@ -190,10 +193,11 @@ function App() {
       <footer className="bg-blue-900 text-white py-6 mt-12">
         <div className="container mx-auto px-4 text-center">
           <p className="text-blue-200">
-            © 2025 Indian Oil Corporation Limited. All rights reserved.
+            © 2026 PSU Intern Onboarding Portal. All rights reserved.
           </p>
         </div>
       </footer>
+      <Chatbot />
     </div>
   );
 }

@@ -125,14 +125,23 @@ const AddInternDetails: React.FC<AddInternDetailsProps> = ({ user }) => {
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
+  //resume parsor and form submit*******************
+  const [analysis, setAnalysis] = useState<any>(null);
+const [showAnalysis, setShowAnalysis] = useState(false);
+const [pendingSubmit, setPendingSubmit] = useState<FormData | null>(null); 
+ // 🧠 PDF TEXT EXTRACTOR (ADD THIS ABOVE handleSubmit)
+// 🧠 PDF TEXT EXTRACTOR (FINAL WORKING)
 
+///************** */
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!validateForm()) return;
 
+    // setIsSubmitting(true);
+    // setProgressMessage("Submitting your application...");
     setIsSubmitting(true);
-    setProgressMessage("Submitting your application...");
+setProgressMessage("🤖 AI is analyzing resume...");
 
     try {
       const multipartFormData = new FormData();
@@ -175,6 +184,46 @@ const AddInternDetails: React.FC<AddInternDetailsProps> = ({ user }) => {
         : `${baseUrl}/applications`;
 
       const token = localStorage.getItem("authToken");
+      // Call the resume analysis endpoint first ******************
+      // ✅ AFTER creating multipartFormData
+// (after fileFields.forEach(...))
+
+// 🚀 STEP 1: AI ANALYSIS FIRST
+if (formData.resume) {
+  const aiForm = new FormData();
+  aiForm.append("resume", formData.resume);
+
+  const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
+
+  const res = await fetch(`${baseUrl}/resume-analysis`, {
+    method: "POST",
+    body: aiForm,
+  });
+
+  const aiData = await res.json();
+
+// ⏳ delay (optional but recommended)
+await new Promise((resolve) => setTimeout(resolve, 1200));
+
+setAnalysis(aiData);
+setShowAnalysis(true);
+
+// 🚀 AUTO SELECT DEPARTMENT
+setFormData((prev) => ({
+  ...prev,
+  department: aiData.predictedDepartment || prev.department,
+}));
+
+setPendingSubmit(multipartFormData);
+
+setIsSubmitting(false);
+setProgressMessage(null);
+
+return;
+}
+
+// 🚀 STEP 2: ACTUAL SUBMIT (existing code)
+
 
       const response = await fetch(url, {
         method: "POST",
@@ -206,6 +255,7 @@ const AddInternDetails: React.FC<AddInternDetailsProps> = ({ user }) => {
         photo: null,
         resume: null,
         collegeId: null,
+        lastSemester: null,
         lastSemesterResult: null,
         noc: null,
         idProof: null,
@@ -229,22 +279,35 @@ const AddInternDetails: React.FC<AddInternDetailsProps> = ({ user }) => {
   return (
     <div className="max-w-5xl mx-auto px-4">
       <div className="bg-white shadow rounded p-8">
+       
         <div className="flex items-center mb-6 space-x-3">
           <UserPlus className="text-blue-600" size={32} />
           <h2 className="text-2xl font-bold text-gray-700">
-            {user.role === "employee" ? "Refer an Intern" : "Add Intern Details"}
+            {user.role === "EMPLOYEE" ? "Refer an Intern" : "Add Intern Details"}
           </h2>
         </div>
 
         <div className="mb-6 border-l-4 border-blue-500 bg-blue-50 p-4 text-blue-700 rounded">
-          {user.role === "employee"
+          {user.role === "EMPLOYEE"
             ? "Fill in the intern's details and upload required documents to refer."
             : "Fill complete details and upload documents to onboard a new intern."}
         </div>
 
-        {progressMessage && (
+        {/* {progressMessage && (
           <div className="mb-4 rounded bg-yellow-100 p-3 text-yellow-800">{progressMessage}</div>
-        )}
+        )} */}
+
+        {/* adding the resume parsing **************** */}
+        {progressMessage && (
+  <div className="mb-4 flex items-center gap-3 rounded bg-yellow-100 p-3 text-yellow-800">
+    
+    {/* 🔄 Spinner */}
+    <div className="w-5 h-5 border-2 border-yellow-500 border-t-transparent rounded-full animate-spin"></div>
+
+    {/* 💬 Message */}
+    <span className="font-medium">{progressMessage}</span>
+  </div>
+)}
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Referral Info */}
@@ -542,8 +605,8 @@ const AddInternDetails: React.FC<AddInternDetailsProps> = ({ user }) => {
                       />
                     </label>
                   </div>
-                  {formData[key] && (
-                    <p className="text-green-600 mt-1 truncate text-sm">{formData[key]?.name}</p>
+                  {formData[key as keyof typeof formData] && (
+                    <p className="text-green-600 mt-1 truncate text-sm">{(formData[key as keyof typeof formData] as File)?.name}</p>
                   )}
                   {errors[key] && <p className="text-red-600 mt-1 text-sm">{errors[key]}</p>}
                 </div>
@@ -560,13 +623,128 @@ const AddInternDetails: React.FC<AddInternDetailsProps> = ({ user }) => {
               <Save size={18} />
               {isSubmitting
                 ? "Submitting..."
-                : user.role === "employee"
+                : user.role === "EMPLOYEE"
                 ? "Submit Referral"
                 : "Submit Application"}
             </button>
           </div>
         </form>
       </div>
+      {/* AI Analysis Modal ***********************/}
+       {showAnalysis && analysis && (
+      <div className="fixed inset-0 bg-black bg-opacity-50 flex justify-center items-center z-50">
+        <div className="bg-white rounded-lg shadow-lg w-full max-w-md p-6">
+          <h2 className="text-xl font-bold mb-4">🤖 AI Resume Analysis</h2>
+
+          <p><strong>Department:</strong> {analysis.predictedDepartment}</p>
+          <p><strong>Role:</strong> {analysis.predictedRole}</p>
+          <p><strong>Match:</strong> {analysis.matchPercentage}%</p>
+
+          <div className="mt-3">
+            <p className="font-semibold text-green-600">Matched Skills:</p>
+            <ul className="list-disc ml-5 text-sm">
+              {analysis.matchedSkills?.map((s: string) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-3">
+            <p className="font-semibold text-red-500">Suggested Skills:</p>
+            <ul className="list-disc ml-5 text-sm">
+              {analysis.suggestedSkills?.map((s: string) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="flex justify-between mt-6">
+            <button
+              onClick={() => setShowAnalysis(false)}
+              className="px-4 py-2 bg-gray-400 text-white rounded"
+            >
+              Cancel
+            </button>
+
+            <button
+              onClick={async () => {
+                if (!pendingSubmit) return;
+
+                setIsSubmitting(true);
+                setProgressMessage("Final submission in progress...");
+
+                try {
+                  const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
+                  const url = baseUrl.endsWith("/") ? `${baseUrl}applications` : `${baseUrl}/applications`;
+                  const token = localStorage.getItem("authToken");
+
+                  const response = await fetch(url, {
+                    method: "POST",
+                    headers: token ? { Authorization: `Bearer ${token}` } : {},
+                    body: pendingSubmit,
+                  });
+
+                  const result = await response.json();
+
+                  if (!response.ok || !result.success) {
+                    throw new Error(result.error || "Submission failed");
+                  }
+
+                  alert("Application submitted successfully!");
+
+                  //adding this resume ******************
+
+    // ✅ ADD THIS BLOCK (RESET FORM)
+    setFormData({
+      fullName: "",
+      email: "",
+      phone: "",
+      collegeName: "",
+      course: "",
+      semester: "",
+      rollNumber: "",
+      department: "",
+      startDate: "",
+      endDate: "",
+      address: "",
+      photo: null,
+      resume: null,
+      collegeId: null,
+      lastSemester: null,
+      lastSemesterResult: null,
+      noc: null,
+      idProof: null,
+      otherDocument: null,
+      referredBy: user.name,
+      referredEmpId: user.empId || "",
+    });
+
+    // ✅ clear file inputs
+    document.querySelectorAll("input[type='file']").forEach((input) => {
+      (input as HTMLInputElement).value = "";
+    });
+
+    // ✅ reset modal + state
+    setPendingSubmit(null);
+    setAnalysis(null);
+                  setShowAnalysis(false);
+
+                } catch (err: any) {
+                  alert(err.message);
+                } finally {
+                  setIsSubmitting(false);
+                  setProgressMessage(null);
+                }
+              }}
+              className="px-4 py-2 bg-blue-600 text-white rounded"
+            >
+              Confirm Submit
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+
     </div>
   );
 };

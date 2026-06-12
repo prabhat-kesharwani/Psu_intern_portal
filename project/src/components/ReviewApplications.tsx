@@ -250,7 +250,8 @@ const ReviewApplications: React.FC = () => {
 
         <div className="bg-orange-50 border-l-4 border-orange-500 p-4 rounded-lg mb-6">
           <p className="text-orange-700">
-            Review and verify intern applications submitted by employees. Carefully examine all details and documents before approving or rejecting applications. Once reviewed, the status will be reflected in the Track Application section.
+            Review and verify intern applications submitted by employees. Carefully examine all details and documents before approving or rejecting applications. 
+            Once reviewed, the status will be reflected in the Track Application section.
           </p>
         </div>
 

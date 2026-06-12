@@ -1,4 +1,4 @@
-# IOCL Intern Portal - Technical Documentation
+# PSU Intern Portal - Technical Documentation
 
 ## 📋 Table of Contents
 1. [System Architecture](#system-architecture)

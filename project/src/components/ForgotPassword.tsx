@@ -151,7 +151,7 @@ const ForgotPassword: React.FC<ForgotPasswordProps> = ({ onBack, onSuccess }) =>
         </div>
 
         <div className="text-center mt-8">
-          <p className="text-blue-200 text-sm">© 2025 Indian Oil Corporation Limited. All rights reserved.</p>
+          <p className="text-blue-200 text-sm">© 2026 Public Sector Undertakings. All rights reserved.</p>
         </div>
       </div>
     </div>

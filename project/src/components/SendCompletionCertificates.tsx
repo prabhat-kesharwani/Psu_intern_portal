@@ -400,7 +400,7 @@ const SendCompletionCertificates: React.FC = () => {
           mentorEmail: mentorDetails.email,
           mentorContact: mentorDetails.phone,
           hrName: 'Mr. Kripa Kant',
-          hrEmail: 'Kantk@indianoil.in',
+          hrEmail: 'Kantk@psu.in',
           hrContact: '+91-7488100640',
           logoBase64: logoDataUrl || null,
           signatureBase64: signatureDataUrl || null,
@@ -608,7 +608,7 @@ const SendCompletionCertificates: React.FC = () => {
             <div class="certificate-border">
               <div class="letterhead">
                 <img src="${logoDataUrl || '/iocl-intern-portal/logo iocl.gif'}" alt="IOCL Logo" style="width: 250px; height: auto; margin-bottom: 20px;" onerror="console.log('❌ Logo image error in HTML')" onload="console.log('✅ Logo image loaded in HTML')">
-                <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+                <div class="company-name">PUBLIC SECTOR UNDERTAKINGS</div>
                 <div class="company-subtitle">Pipelines Division, Noida</div>
               </div>
               
@@ -618,11 +618,11 @@ const SendCompletionCertificates: React.FC = () => {
               </div>
               
               <div class="certificate-title">
-                Industrial Internship Completion Certificate
+                PSU Internship Completion Certificate
               </div>
               
               <div class="certificate-text">
-                This is to certify that the below student has completed the Industrial Internship Project for the period from <strong>${new Date(ldDates.startDate).toLocaleDateString('en-IN')}</strong> to <strong>${new Date(ldDates.endDate).toLocaleDateString('en-IN')}</strong>.
+                This is to certify that the below student has completed the PSU Internship Project for the period from <strong>${new Date(ldDates.startDate).toLocaleDateString('en-IN')}</strong> to <strong>${new Date(ldDates.endDate).toLocaleDateString('en-IN')}</strong>.
               </div>
               
               <table class="details-table">
@@ -652,7 +652,7 @@ const SendCompletionCertificates: React.FC = () => {
                 </tr>
                 <tr>
                   <th>Email Id</th>
-                  <td>Kantk@indianoil.in</td>
+                  <td>Kantk@psu.in</td>
                 </tr>
                 <tr>
                   <th>Contact No</th>

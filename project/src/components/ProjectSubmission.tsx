@@ -361,13 +361,13 @@ const ProjectSubmission: React.FC<ProjectSubmissionProps> = ({ user }) => {
             <div class="decorative-element bottom-right"></div>
             
             <div class="letterhead">
-              <div class="logo-placeholder">IOCL</div>
-              <div class="company-name">INDIAN OIL CORPORATION LIMITED</div>
+              <div class="logo-placeholder">PSU</div>
+              <div class="company-name">PUBLIC SECTOR UNDERTAKINGS</div>
               <div class="company-subtitle">Pipelines Division, Noida</div>
             </div>
             
             <div class="certificate-title">
-              INDUSTRIAL INTERNSHIP COMPLETION CERTIFICATE
+               INTERNSHIP COMPLETION CERTIFICATE
             </div>
             
             <div class="recipient">
@@ -378,7 +378,7 @@ const ProjectSubmission: React.FC<ProjectSubmissionProps> = ({ user }) => {
             <div class="content">
               This is to certify that the below student has successfully completed the Industrial 
               Internship Project for the period from <strong>[Start Date]</strong> to 
-              <strong>[End Date]</strong> at Indian Oil Corporation Limited, Pipelines Division, Noida.
+              <strong>[End Date]</strong> at Public Sector Undertakings, Pipelines Division, Noida.
             </div>
             
             <table class="details-table">
